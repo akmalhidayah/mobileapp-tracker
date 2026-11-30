@@ -23,7 +23,9 @@ class LayarKesiapan extends StatelessWidget {
   const LayarKesiapan({super.key});
 
   Future<void> _atur(BuildContext context, PengaturanHp p) async {
-    final sudahSiap = AppScope.baca(context).siap(p);
+    final state = AppScope.baca(context);
+    final sudahSiap = state.siap(p);
+    final asli = state.kesiapanAsli;
     final hasil = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -98,8 +100,10 @@ class LayarKesiapan extends StatelessWidget {
               ),
               const SizedBox(height: AppSpace.s16),
               Text(
-                'Ini simulasi. Tombol di bawah tidak mengubah izin atau '
-                'pengaturan HP Anda.',
+                asli
+                    ? 'Ketuk tombol di bawah untuk meminta izin atau membuka pengaturan sistem Android.'
+                    : 'Ini simulasi. Tombol di bawah tidak mengubah izin atau '
+                          'pengaturan HP Anda.',
                 style: AppText.kecil,
               ),
               if (p == PengaturanHp.mulaiOtomatis) ...[
@@ -111,7 +115,13 @@ class LayarKesiapan extends StatelessWidget {
               ],
               const SizedBox(height: AppSpace.s24),
               Tombol(
-                sudahSiap ? 'Tutup' : 'Simulasikan sudah diatur',
+                sudahSiap
+                    ? 'Tutup'
+                    : asli
+                    ? (p == PengaturanHp.mulaiOtomatis
+                          ? 'Buka pengaturan & konfirmasi'
+                          : 'Atur sekarang')
+                    : 'Simulasikan sudah diatur',
                 onTap: () => Navigator.pop(lembar, !sudahSiap),
               ),
             ],
@@ -278,8 +288,10 @@ class LayarKesiapan extends StatelessWidget {
                           );
                         },
                       ),
-                      const SizedBox(height: AppSpace.s20),
-                      const IndikatorDemo(),
+                      if (!s.kesiapanAsli) ...[
+                        const SizedBox(height: AppSpace.s20),
+                        const IndikatorDemo(),
+                      ],
                       if (!tombolTetap) ...[
                         const SizedBox(height: AppSpace.s16),
                         _tombolLanjut(context, s.semuaSiap, s.truk != null),

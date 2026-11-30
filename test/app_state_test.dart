@@ -5,6 +5,7 @@ import 'package:aplikasi_supir/data/dummy/dummy_data.dart';
 import 'package:aplikasi_supir/data/models/pengaturan_hp.dart';
 import 'package:aplikasi_supir/data/services/akun_sopir_api.dart';
 import 'package:aplikasi_supir/data/services/fake_tracking_service.dart';
+import 'package:aplikasi_supir/main.dart';
 import 'package:aplikasi_supir/state/app_state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -14,7 +15,7 @@ import 'package:http/testing.dart';
 
 class GagalMulai extends FakeTrackingService {
   @override
-  Future<void> mulai({required String nomorTruk}) async =>
+  Future<void> mulai({required String nomorTruk, int? trukId}) async =>
       throw StateError('Gagal mulai dummy');
 }
 
@@ -36,11 +37,12 @@ void main() {
     expect(s.pesanAkun, contains('Server login belum dikonfigurasi'));
   });
 
-  test('alamat debug memakai Django lokal dan menerima IP privat di iOS', () {
+  test('alamat debug memakai Django lokal dan menerima IP privat di Android serta iOS', () {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     expect(AkunSopirApi.alamatServer('')!.host, '10.0.2.2');
-    expect(AkunSopirApi.alamatServer('http://192.168.1.10:8001'), isNull);
+    expect(AkunSopirApi.alamatServer('http://192.168.1.10:8000')!.port, 8000);
+    expect(AkunSopirApi.alamatServer('http://example.com'), isNull);
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     expect(AkunSopirApi.alamatServer('')!.host, '127.0.0.1');
     expect(AkunSopirApi.alamatServer('http://192.168.1.10:8001')!.port, 8001);
@@ -264,5 +266,98 @@ void main() {
     final kedaluwarsa = aplikasiBaru();
     expect(await kedaluwarsa.pulihkanLogin(), isTrue);
     expect(kedaluwarsa.sudahMasuk, isFalse);
+  });
+
+  test('platform iOS/non-Android di luar demo mempertahankan login & penugasan tetapi memblokir pelacakan simulasi', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+
+    var sudahSetuju = false;
+    int? trukTerpilihId;
+    var panggilanShiftAtauTracks = 0;
+
+    Map<String, Object?> profilIos() => {
+      'pengemudi': {
+        'id': 31,
+        'nama': 'Sopir iOS',
+        'nomor_hp': '+6281234567800',
+      },
+      'ekspeditur': {'id': 2, 'nama': 'Ekspeditur Dua', 'nama_singkat': 'Dua'},
+      'versi_persetujuan': versiPersetujuanSopir,
+      'sudah_setuju': sudahSetuju,
+      'truk_terpilih_id': trukTerpilihId,
+      'truk': [
+        {'id': 88, 'nomor_lambung': 'DT-88', 'kapasitas_ton': '30'},
+      ],
+    };
+
+    AkunSopirApi buatApiIos() => AkunSopirApi(
+      alamat: Uri.parse('https://tracker.example'),
+      instalasi: () async => 'instalasi-ios',
+      penyimpanan: const FlutterSecureStorage(),
+      klien: MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/api/v1/driver/login/') {
+          return http.Response(
+            jsonEncode({'token': 'token-ios', ...profilIos()}),
+            200,
+          );
+        }
+        if (path == '/api/v1/driver/session/') {
+          return http.Response(jsonEncode(profilIos()), 200);
+        }
+        if (path == '/api/v1/driver/consent/') {
+          sudahSetuju = true;
+          return http.Response('', 204);
+        }
+        if (path == '/api/v1/driver/selected-truck/') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          trukTerpilihId = body['truk_id'] as int;
+          return http.Response('', 204);
+        }
+        if (path.contains('/shifts/') || path.contains('/tracks/')) {
+          panggilanShiftAtauTracks++;
+          return http.Response('{}', 500);
+        }
+        if (path == '/api/v1/driver/logout/') {
+          return http.Response('', 204);
+        }
+        fail('Endpoint tak terduga: $path');
+      }),
+    );
+
+    final s = AplikasiSupir.buatStatePlatform(
+      apiOverride: buatApiIos(),
+      demoOverride: false,
+    );
+    addTearDown(s.dispose);
+
+    expect(s.loginTersedia, isTrue);
+    expect(s.pelacakanTersedia, isFalse);
+    expect(await s.masuk(noHp: '081234567800', pin: '123456'), isTrue);
+    expect(s.ruteSemestinya, NamaRute.persetujuan);
+    expect(await s.setuju(), isTrue);
+    expect(s.ruteSemestinya, NamaRute.pilihTruk);
+    expect(await s.pilihTruk(s.daftarTruk.single), isTrue);
+    expect(s.ruteSemestinya, NamaRute.beranda);
+
+    // Pelacakan simulasi terkunci pada mode operasional non-Android.
+    expect(s.bolehMulai, isFalse);
+    expect(await s.mulaiSesi(), isFalse);
+    expect(s.pesanAkun, contains('Android'));
+    expect(panggilanShiftAtauTracks, 0);
+
+    // Pemulihan sesi login 30 hari dan pilihan truk tetap berjalan normal.
+    final pulih = AplikasiSupir.buatStatePlatform(
+      apiOverride: buatApiIos(),
+      demoOverride: false,
+    );
+    addTearDown(pulih.dispose);
+    expect(await pulih.pulihkanLogin(), isTrue);
+    expect(pulih.sudahMasuk, isTrue);
+    expect(pulih.truk?.nomor, 'DT-88');
+    expect(pulih.pelacakanTersedia, isFalse);
+    expect(await pulih.keluar(), isTrue);
   });
 }

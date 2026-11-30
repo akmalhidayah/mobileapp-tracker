@@ -7,6 +7,7 @@ import '../features/persetujuan/layar_persetujuan.dart';
 import '../features/kesiapan/layar_kesiapan.dart';
 import '../features/pilih_truk/layar_pilih_truk.dart';
 import '../features/beranda/layar_beranda.dart';
+import '../features/profil/layar_profil.dart';
 import '../features/sesi_aktif/layar_sesi.dart';
 import '../features/peta/layar_peta.dart';
 import '../features/ringkasan/layar_ringkasan.dart';
@@ -27,6 +28,7 @@ Route<dynamic> buatRute(RouteSettings pengaturan) => MaterialPageRoute<void>(
       NamaRute.kesiapan => const LayarKesiapan(),
       NamaRute.pilihTruk => const LayarPilihTruk(),
       NamaRute.beranda => const LayarBeranda(),
+      NamaRute.profil => const LayarProfil(),
       NamaRute.sesi => const LayarSesi(),
       NamaRute.peta => const LayarPeta(),
       NamaRute.ringkasan => LayarRingkasan(

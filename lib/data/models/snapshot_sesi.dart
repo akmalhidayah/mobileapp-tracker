@@ -14,6 +14,7 @@ class SnapshotSesi {
     this.pengingat12Jam = false,
     this.otomatis = false,
     this.perluDicek = false,
+    this.selesaiTerkonfirmasi = true,
     required this.waktu,
     required this.durasi,
     required this.posisi,
@@ -31,7 +32,7 @@ class SnapshotSesi {
   final String sessionId;
   final String nomorTruk;
   final bool aktif, izinLokasi, sedangKirim, gagalKirim;
-  final bool pengingat12Jam, otomatis, perluDicek;
+  final bool pengingat12Jam, otomatis, perluDicek, selesaiTerkonfirmasi;
   int get totalRekaman => titikTerkirim + belumTerkirim;
   bool get lokasiTersedia => gpsAktif && izinLokasi;
   DateTime get mulai => waktu.subtract(durasi);

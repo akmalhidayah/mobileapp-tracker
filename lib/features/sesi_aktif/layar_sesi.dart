@@ -46,6 +46,7 @@ class LayarSesi extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context), s = state.sesi!;
+    final asli = state.kesiapanAsli;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -80,8 +81,10 @@ class LayarSesi extends StatelessWidget {
               'Sesi sudah mencapai 12 jam. Ingat untuk menyelesaikan sesi; sesi berhenti otomatis pada 16 jam.',
             ),
           if (s.gagalKirim)
-            const BannerPeringatan(
-              'Pengiriman simulasi gagal. Titik tetap tersimpan dalam antrean.',
+            BannerPeringatan(
+              asli
+                  ? 'Pengiriman tertunda. Titik tetap aman di antrean perangkat.'
+                  : 'Pengiriman simulasi gagal. Titik tetap tersimpan dalam antrean.',
               bahaya: true,
             ),
           if (!s.lokasiTersedia && s.posisi != null)
@@ -104,7 +107,7 @@ class LayarSesi extends StatelessWidget {
             children: [
               Expanded(
                 child: KartuStatistik(
-                  label: 'Ritase simulasi',
+                  label: asli ? 'Ritase sesi' : 'Ritase simulasi',
                   nilai: '${s.ritase}',
                   ikon: Icons.local_shipping_outlined,
                 ),
@@ -153,7 +156,7 @@ class LayarSesi extends StatelessWidget {
           ),
           Text(
             s.sedangKirim
-                ? 'Mengirim data simulasi…'
+                ? (asli ? 'Mengirim data lokasi…' : 'Mengirim data simulasi…')
                 : s.kirimTerakhir == null
                 ? 'Belum ada pengiriman berhasil.'
                 : 'Sinkronisasi terakhir ${formatLalu(s.waktu.difference(s.kirimTerakhir!))}.',
@@ -272,7 +275,9 @@ class HeaderSesi extends StatelessWidget {
             Expanded(
               child: Text(
                 snapshot.lokasiTersedia
-                    ? 'Merekam lokasi simulasi'
+                    ? (AppScope.baca(context).kesiapanAsli
+                          ? 'Merekam lokasi GPS aktif'
+                          : 'Merekam lokasi simulasi')
                     : 'Lokasi dijeda',
                 style: AppText.kecil.copyWith(
                   color: snapshot.lokasiTersedia

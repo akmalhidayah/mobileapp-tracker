@@ -77,6 +77,8 @@ class FakeTrackingService implements TrackingService, KendaliSimulasi {
   StatusPerjalanan get status => _mesin.status;
   List<TitikGps> get antrean => List.unmodifiable(_pending.values);
   @override
+  bool get pelacakanTersedia => true;
+  @override
   Stream<SnapshotSesi> get perubahan => _pengendali.stream;
   @override
   SnapshotSesi? get terkini => _sessionId.isEmpty ? null : snapshot;
@@ -208,7 +210,7 @@ class FakeTrackingService implements TrackingService, KendaliSimulasi {
   }
 
   @override
-  Future<void> mulai({required String nomorTruk}) async {
+  Future<void> mulai({required String nomorTruk, int? trukId}) async {
     if (_dibuang) throw StateError('Layanan sudah ditutup');
     if (_aktif) return;
     if (_gpsMati || _izinDicabut) throw StateError('Lokasi belum siap');

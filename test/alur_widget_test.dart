@@ -114,6 +114,11 @@ void main() {
         f.maju();
         await t.pumpAndSettle();
         await ketuk(t, 'Perbesar peta');
+        final areaPeta = t.widget<PolygonLayer>(find.byType(PolygonLayer).last);
+        expect(areaPeta.polygons.map((poligon) => poligon.points), [
+          s.areaMuat.poligon,
+          s.areaBongkar.poligon,
+        ]);
         await ketuk(t, 'Lihat seluruh rute');
         final peta = t.state<PetaSesiState>(find.byType(PetaSesi).last);
         expect(peta.mengikuti, isFalse);

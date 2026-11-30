@@ -35,23 +35,27 @@ class Layar extends StatelessWidget {
     this.judul,
     this.kembali = false,
     this.aksi,
+    this.aksiSetelahLogo,
     this.aksiKiri,
     this.logo = false,
     this.judulVendorUtama = false,
+    this.tampilkanVendor = true,
     this.tampilkanIndikatorDemo = true,
   });
   final String? judul;
   final List<Widget> children;
   final bool kembali;
   final Widget? aksi;
+  final Widget? aksiSetelahLogo;
   final Widget? aksiKiri;
   final bool logo;
   final bool judulVendorUtama;
+  final bool tampilkanVendor;
   final bool tampilkanIndikatorDemo;
   @override
   Widget build(BuildContext context) {
     final supir = AppScope.of(context).supir;
-    final vendor = supir?.vendor.nama;
+    final vendor = tampilkanVendor ? supir?.vendor.nama : null;
     final judul = this.judul;
     return Scaffold(
       appBar: AppBar(
@@ -82,7 +86,7 @@ class Layar extends StatelessWidget {
         excludeHeaderSemantics: judul == null,
         title: judul == null
             ? aksiKiri
-            : supir != null && judulVendorUtama
+            : supir != null && vendor != null && judulVendorUtama
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -139,6 +143,7 @@ class Layar extends StatelessWidget {
               padding: EdgeInsets.only(right: AppSpace.s12),
               child: LogoPerusahaan(ringkas: true),
             ),
+          ?aksiSetelahLogo,
         ],
       ),
       body: SafeArea(

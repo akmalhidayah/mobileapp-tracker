@@ -13,22 +13,29 @@ import '../data/models/snapshot_sesi.dart';
 import '../data/models/supir.dart';
 import '../data/models/truk.dart';
 import '../data/services/akun_sopir_api.dart';
+import '../data/services/layanan_perangkat.dart';
+import '../data/services/login_google.dart';
+import '../data/services/native_tracking_service.dart';
 import '../data/services/tracking_service.dart';
 
 class AppState extends ChangeNotifier {
   AppState({
     required this._layanan,
     AkunSopirApi? apiAkun,
+    LayananPerangkat? layananPerangkat,
     this._preferensi,
     this.loginDemo = false,
-  }) : _api = apiAkun {
+  }) : _api = apiAkun,
+       _perangkat = layananPerangkat {
     _langganan = _layanan.perubahan.listen((s) {
       _sesi = s;
+      _ikatSesiKeSupirAktif(s);
       _beriTahu();
     });
   }
   final TrackingService _layanan;
   final AkunSopirApi? _api;
+  final LayananPerangkat? _perangkat;
   final SharedPreferencesAsync? _preferensi;
   static const _kunciKesiapan = 'tracker_tonasa_kesiapan_simulasi';
   late final StreamSubscription<SnapshotSesi> _langganan;
@@ -43,6 +50,12 @@ class AppState extends ChangeNotifier {
   bool get akunSibuk => _akunSibuk;
   final bool loginDemo;
   bool get loginTersedia => _api != null || loginDemo;
+  bool get tampilkanMasukGoogle => loginTersedia;
+  bool get loginGoogleTersedia =>
+      _api != null && !loginDemo && LoginGoogle.platformDidukung;
+  bool get profilDapatDiedit => _api != null && sudahMasuk && !sesiAktif;
+  bool get pelacakanTersedia => _layanan.pelacakanTersedia;
+  bool get kesiapanAsli => _perangkat?.pemeriksaanAsli ?? false;
   bool _tileGagal = false;
   void _beriTahu() {
     if (!_dibuang) notifyListeners();
@@ -51,6 +64,17 @@ class AppState extends ChangeNotifier {
   bool get sudahMasuk => _supir != null;
   bool get perluPulihkanLogin => _api != null && !sudahMasuk;
   Supir? get supir => _supir;
+
+  String? get _kunciAkunAktif {
+    final s = _supir;
+    if (s == null) return null;
+    final origin = _api?.alamat.origin ?? 'demo';
+    final identitas = s.id != null ? 'id:${s.id}' : 'hp:${_kunciHp(s.noHp)}';
+    return '$origin|$identitas';
+  }
+
+  String _kunciSesiAkun(String kunciAkun, String sessionId) =>
+      '$kunciAkun|$sessionId';
   static String normalisasiHp(String nilai) =>
       nilai.replaceAll(RegExp(r'[\s+().-]'), '');
   static bool hpValid(String nilai) =>
@@ -73,15 +97,70 @@ class AppState extends ChangeNotifier {
   }
 
   Future<bool> pulihkanLogin() => _ubahAkun(() async {
-    final kesiapan = await _preferensi?.getStringList(_kunciKesiapan);
-    if (kesiapan != null) {
-      for (final pengaturan in PengaturanHp.values) {
-        _kesiapan[pengaturan] = kesiapan.contains(pengaturan.name);
+    if (_perangkat != null) {
+      await segarkanKesiapanPerangkat();
+    } else {
+      final kesiapan = await _preferensi?.getStringList(_kunciKesiapan);
+      if (kesiapan != null) {
+        for (final pengaturan in PengaturanHp.values) {
+          _kesiapan[pengaturan] = kesiapan.contains(pengaturan.name);
+        }
       }
     }
     final profil = await _api?.pulihkan();
-    if (profil != null) _terapkanProfil(profil);
+    if (profil != null) {
+      _terapkanProfil(profil);
+      await _pulihkanSesiNative();
+    }
   });
+
+  Future<void> segarkanKesiapanPerangkat() async {
+    final perangkat = _perangkat;
+    if (perangkat == null || _dibuang) return;
+    final terbaru = await perangkat.statusKesiapan();
+    if (_dibuang) return;
+    _kesiapan
+      ..clear()
+      ..addAll(terbaru);
+    _beriTahu();
+  }
+
+  Future<void> _pulihkanSesiNative() async {
+    if (_layanan case final NativeTrackingService native) {
+      final idPengemudi = _supir?.id;
+      await native.aturKonteksAkun(pengemudiId: idPengemudi);
+      _sesi = native.terkini;
+      if (idPengemudi != null) {
+        if (_sesi case final aktif?) _ikatSesiKeSupirAktif(aktif);
+        for (final item in native.riwayat) {
+          _ikatSesiKeSupirAktif(item);
+        }
+      }
+    }
+  }
+
+  void _ikatSesiKeSupirAktif(SnapshotSesi s) {
+    final supirAktif = _supir;
+    final kunciAkun = _kunciAkunAktif;
+    if (supirAktif == null ||
+        kunciAkun == null ||
+        s.sessionId.isEmpty ||
+        (_layanan is NativeTrackingService && supirAktif.id == null)) {
+      return;
+    }
+    final kunciSesi = _kunciSesiAkun(kunciAkun, s.sessionId);
+    if (_identitasSesi.containsKey(kunciSesi)) return;
+    final cocok =
+        daftarTruk.where((t) => t.nomor == s.nomorTruk).firstOrNull ??
+        _truk ??
+        Truk(
+          nomor: s.nomorTruk,
+          jenis: 'Dump truck',
+          vendorId: supirAktif.vendor.id,
+          kapasitasTon: 30,
+        );
+    _identitasSesi[kunciSesi] = (hp: kunciAkun, truk: cocok);
+  }
 
   void _terapkanProfil(ProfilSopir profil) {
     _supir = profil.supir;
@@ -103,7 +182,7 @@ class AppState extends ChangeNotifier {
     return _ubahAkun(() async {
       final api = _api;
       if (api != null) {
-        _terapkanProfil(await api.masuk(noHp: noHp, pin: pin));
+        await _siapkanLoginServer(await api.masuk(noHp: noHp, pin: pin));
       } else if (loginDemo) {
         final akun = cariAkun(noHp);
         if (akun == null || pin != '123456') {
@@ -114,19 +193,86 @@ class AppState extends ChangeNotifier {
           noHp: normalisasiHp(noHp),
           vendor: akun.vendor,
         );
+        _sesi = null;
       } else {
         throw const KesalahanAkun(
           'Server login belum dikonfigurasi. Hubungi admin.',
         );
       }
-      _sesi = null;
     });
+  }
+
+  Future<void> _siapkanLoginServer(ProfilSopir profil) async {
+    _terapkanProfil(profil);
+    if (_perangkat != null) await segarkanKesiapanPerangkat();
+    await _pulihkanSesiNative();
+    if (_layanan is! NativeTrackingService) _sesi = null;
+  }
+
+  Future<bool> masukGoogle() async {
+    if (sudahMasuk || sesiAktif || sibuk || _akunSibuk) return false;
+    final api = _api;
+    if (loginDemo || api == null) {
+      pesanAkun = loginDemo
+          ? 'Mode demo memakai nomor HP dan PIN contoh di bawah.'
+          : 'Server login belum dikonfigurasi. Hubungi admin.';
+      _beriTahu();
+      return false;
+    }
+    if (!LoginGoogle.platformDidukung) {
+      pesanAkun = 'Login Google aplikasi sopir tersedia di perangkat Android. Gunakan nomor HP dan PIN pada pratinjau ini.';
+      _beriTahu();
+      return false;
+    }
+    final berhasil = await _ubahAkun(() async {
+      final clientId = LoginGoogle.clientIdBawaan.isNotEmpty
+          ? LoginGoogle.clientIdBawaan
+          : await api.ambilClientIdGoogle();
+      final token = await LoginGoogle.pilihAkun(clientId: clientId);
+      if (token != null) {
+        await _siapkanLoginServer(await api.masukGoogle(token));
+      }
+    });
+    return berhasil && sudahMasuk;
+  }
+
+  Future<bool> hubungkanGoogle(String pin) async {
+    final api = _api;
+    if (api == null ||
+        !loginGoogleTersedia ||
+        !profilDapatDiedit ||
+        sibuk ||
+        _akunSibuk ||
+        !pinValid(pin)) {
+      return false;
+    }
+    final berhasil = await _ubahAkun(() async {
+      final clientId = LoginGoogle.clientIdBawaan.isNotEmpty
+          ? LoginGoogle.clientIdBawaan
+          : await api.ambilClientIdGoogle();
+      final token = await LoginGoogle.pilihAkun(clientId: clientId);
+      if (token != null) {
+        _terapkanProfil(await api.hubungkanGoogle(token, pin));
+      }
+    });
+    return berhasil && _supir?.googleTerhubung == true;
   }
 
   Future<bool> keluar() async {
     if (sesiAktif || sibuk || _akunSibuk) return false;
+    if (adaPenutupanBelumTerkonfirmasi) {
+      await kirimSekarang();
+      if (adaPenutupanBelumTerkonfirmasi) {
+        pesanAkun = 'Sesi sebelumnya belum terkonfirmasi selesai di server. Hubungkan internet lalu sinkronkan dahulu.';
+        _beriTahu();
+        return false;
+      }
+    }
     return _ubahAkun(() async {
       await _api?.keluar();
+      if (_layanan case final NativeTrackingService native) {
+        await native.bersihkanKonteksAkun(hapusToken: true);
+      }
       _hapusAkun();
     });
   }
@@ -139,6 +285,42 @@ class AppState extends ChangeNotifier {
     return _ubahAkun(() async {
       _terapkanProfil(await api.periksaSesi());
     });
+  }
+
+  bool nomorHpBerubah(String nilai) {
+    final supir = _supir;
+    return supir != null && _kunciHp(nilai) != _kunciHp(supir.noHp);
+  }
+
+  Future<bool> simpanProfil({
+    required String nama,
+    required String email,
+    required String noHp,
+    String? pinLama,
+    Uint8List? foto,
+  }) async {
+    final api = _api;
+    if (api == null || !profilDapatDiedit || sibuk || _akunSibuk) return false;
+    return _ubahAkun(() async {
+      _terapkanProfil(
+        await api.simpanProfil(
+          nama: nama,
+          email: email,
+          noHp: noHp,
+          pinLama: pinLama,
+          foto: foto,
+        ),
+      );
+    });
+  }
+
+  Future<bool> ubahPin({
+    required String pinLama,
+    required String pinBaru,
+  }) async {
+    final api = _api;
+    if (api == null || !profilDapatDiedit || sibuk || _akunSibuk) return false;
+    return _ubahAkun(() => api.ubahPin(pinLama: pinLama, pinBaru: pinBaru));
   }
 
   Future<bool> _ubahAkun(Future<void> Function() proses) async {
@@ -162,6 +344,9 @@ class AppState extends ChangeNotifier {
   }
 
   void _hapusAkun() {
+    if (_layanan case final NativeTrackingService native) {
+      unawaited(native.bersihkanKonteksAkun(hapusToken: false));
+    }
     _supir = null;
     _setuju = false;
     _truk = null;
@@ -187,6 +372,15 @@ class AppState extends ChangeNotifier {
   int get jumlahSiap => PengaturanHp.values.where(siap).length;
   bool get semuaSiap => jumlahSiap == jumlahPengaturan;
   Future<void> tandaiSiap(PengaturanHp p) async {
+    if (_perangkat case final perangkat?) {
+      final terbaru = await perangkat.aturKesiapan(p);
+      if (_dibuang) return;
+      _kesiapan
+        ..clear()
+        ..addAll(terbaru);
+      _beriTahu();
+      return;
+    }
     _kesiapan[p] = true;
     if (p == PengaturanHp.gps) _kendali?.simulasiGpsMati = false;
     if (p == PengaturanHp.izinLokasi) _kendali?.izinDicabut = false;
@@ -236,15 +430,39 @@ class AppState extends ChangeNotifier {
   bool get sesiAktif => _layanan.terkini?.aktif ?? false;
   SnapshotSesi? get sesi => _sesi ?? _layanan.terkini;
   bool get sibuk => _mulai || _selesai;
+  bool get adaPenutupanBelumTerkonfirmasi =>
+      riwayat.any((s) => !s.selesaiTerkonfirmasi);
+  bool get perluSinkronisasiLatar =>
+      sudahMasuk && (pendingLama > 0 || adaPenutupanBelumTerkonfirmasi);
+  bool get sedangSinkronisasi =>
+      (_sesi?.sedangKirim ?? false) ||
+      _layanan.riwayat.any((s) => s.sedangKirim);
   bool get bolehMulai =>
+      pelacakanTersedia &&
       sudahMasuk &&
       _setuju &&
       semuaSiap &&
       _truk != null &&
       !sesiAktif &&
+      !adaPenutupanBelumTerkonfirmasi &&
       !sibuk &&
       !_akunSibuk;
   Future<bool> mulaiSesi() async {
+    if (!pelacakanTersedia) {
+      pesanAkun =
+          'Pelacakan lokasi operasional hanya tersedia pada aplikasi Android.';
+      _beriTahu();
+      return false;
+    }
+    if (adaPenutupanBelumTerkonfirmasi) {
+      await kirimSekarang();
+      if (adaPenutupanBelumTerkonfirmasi) {
+        pesanAkun =
+            'Penutupan sesi sebelumnya masih menunggu sinkronisasi ke server.';
+        _beriTahu();
+        return false;
+      }
+    }
     if (!bolehMulai) return false;
     _mulai = true;
     _beriTahu();
@@ -263,15 +481,20 @@ class AppState extends ChangeNotifier {
         if (!terverifikasi || !_setuju || _dibuang) return false;
       }
       final truk = _truk!;
-      await _layanan.mulai(nomorTruk: truk.nomor);
+      await _layanan.mulai(nomorTruk: truk.nomor, trukId: truk.id);
       final dibuat = _layanan.terkini;
-      if (dibuat != null) {
-        _identitasSesi[dibuat.sessionId] = (
-          hp: _kunciHp(_supir!.noHp),
+      final kunciAkun = _kunciAkunAktif;
+      if (dibuat != null && kunciAkun != null) {
+        _identitasSesi[_kunciSesiAkun(kunciAkun, dibuat.sessionId)] = (
+          hp: kunciAkun,
           truk: truk,
         );
       }
       return sesiAktif;
+    } on KesalahanAkun catch (error) {
+      if (error.sesiHabis) _hapusAkun();
+      pesanAkun = error.pesan;
+      return false;
     } catch (_) {
       return false;
     } finally {
@@ -281,6 +504,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> kirimSekarang() => _layanan.kirimSekarang();
+  Future<void> cobaSinkronisasiLatar() async {
+    if (perluSinkronisasiLatar) await kirimSekarang();
+  }
+
   Future<void> selesaiSesi() async {
     if (!sesiAktif || _selesai) return;
     _selesai = true;
@@ -294,15 +521,15 @@ class AppState extends ChangeNotifier {
   }
 
   List<RingkasanSesi> get riwayat {
-    final hp = _supir?.noHp;
-    if (hp == null) return const [];
-    final kunci = _kunciHp(hp);
+    final kunciAkun = _kunciAkunAktif;
+    if (kunciAkun == null) return const [];
     return [
       for (final s in _layanan.riwayat)
-        if (_identitasSesi[s.sessionId]?.hp == kunci)
+        if (_identitasSesi[_kunciSesiAkun(kunciAkun, s.sessionId)]
+            case final info?)
           RingkasanSesi(
             sessionId: s.sessionId,
-            truk: _identitasSesi[s.sessionId]!.truk,
+            truk: info.truk,
             durasi: s.durasi,
             ritase: s.ritase,
             titikTerkirim: s.titikTerkirim,
@@ -310,6 +537,7 @@ class AppState extends ChangeNotifier {
             mulai: s.mulai,
             selesai: s.waktu,
             otomatis: s.otomatis,
+            selesaiTerkonfirmasi: s.selesaiTerkonfirmasi,
           ),
     ];
   }
@@ -320,7 +548,9 @@ class AppState extends ChangeNotifier {
     if (!sudahMasuk) return NamaRute.masuk;
     if (sesiAktif) return NamaRute.sesi;
     if (!_setuju) return NamaRute.persetujuan;
-    if (!semuaSiap && _truk == null) return NamaRute.kesiapan;
+    if (pelacakanTersedia && !semuaSiap && _truk == null) {
+      return NamaRute.kesiapan;
+    }
     if (_truk == null) return NamaRute.pilihTruk;
     return NamaRute.beranda;
   }
@@ -340,10 +570,12 @@ class AppState extends ChangeNotifier {
         ringkasanTerakhir != null) {
       return NamaRute.ringkasan;
     }
-    if (nama == NamaRute.kesiapan) return nama;
-    if (!semuaSiap && _truk == null) return NamaRute.kesiapan;
+    if (pelacakanTersedia && nama == NamaRute.kesiapan) return nama;
+    if (pelacakanTersedia && !semuaSiap && _truk == null) {
+      return NamaRute.kesiapan;
+    }
     if (_truk == null || nama == NamaRute.pilihTruk) return NamaRute.pilihTruk;
-    if (nama == NamaRute.riwayat) return nama;
+    if (nama == NamaRute.riwayat || nama == NamaRute.profil) return nama;
     return NamaRute.beranda;
   }
 
@@ -409,6 +641,12 @@ class AppState extends ChangeNotifier {
     _kesiapan
       ..clear()
       ..addAll(DummyData.kesiapanAwal);
+    if (_perangkat case final perangkat?) {
+      final terbaru = await perangkat.resetKesiapan();
+      _kesiapan
+        ..clear()
+        ..addAll(terbaru);
+    }
     await _preferensi?.remove(_kunciKesiapan);
     _beriTahu();
   }

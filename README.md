@@ -1,8 +1,13 @@
 # Tracker Truk — aplikasi supir
 
-Flutter Android dan iOS dengan preview melalui Chrome. Login dan penugasan truk
-menggunakan API Django di `web_tracker`. Koordinat, ritase, izin HP, dan pengiriman lokasi masih
-berjalan dalam simulasi.
+Flutter Android dan iOS dengan preview melalui Chrome. Login, penugasan truk,
+pencatatan sesi shift, dan pengiriman paket titik lokasi menggunakan API Django
+di `web_tracker`. Pada perangkat **Android**, pelacakan lokasi dijalankan oleh
+modul native Kotlin (`LayananPelacakan` ForegroundService bertipe `location`,
+antrean SQLite `PenyimpananPelacakanSqlite` dengan retensi 7 hari, pemulihan
+`BOOT_COMPLETED`, dan pemeriksaan izin perangkat nyata di layar Kesiapan HP).
+Pada preview Chrome/iOS digunakan `ApiTrackingService` berbasis simulasi rute,
+sedangkan `--dart-define=AUTH_DEMO=true` menjalankan mode demo penuh tanpa server.
 
 ## Menjalankan
 
@@ -201,15 +206,11 @@ Rujukan: [Android SDK](https://developer.android.com/tools/sdkmanager),
 
 ### Integrasi produksi
 
-- Ganti `FakeTrackingService` di composition root `main.dart` dengan adapter
-  MethodChannel/EventChannel ke service Kotlin; layar tetap membaca AppState.
-- Native: izin asli, foreground location service, Room/durable queue, recovery
-  proses/reboot, pengaturan merek HP dan uji Doze/perangkat nyata.
-- Backend: sesi operasional, batch/ACK idempoten, konfigurasi interval,
-  aturan ritase resmi, rekonsiliasi kualitas/jeda dan siklus lintas sesi.
-- Putuskan kontrak status/ritase aplikasi supir: respons upload contoh PDF
-  baru memberikan ACK/config, belum kontrak lengkap status resmi.
-- Finalisasi kebijakan penyimpanan/persetujuan bersama perusahaan.
-- Dashboard Django/HTMX/Leaflet dikerjakan terpisah.
+- Modul native Android (`android/app/src/main/kotlin/.../lokasi/`) sudah
+  terhubung ke `NativeTrackingService` dan `AndroidLayananPerangkat` di
+  `main.dart` melalui `MethodChannel` & `EventChannel`.
+- Tahap persiapan produksi berikutnya (Tahap 4): migrasi server ke VPS Docker
+  dengan PostgreSQL/PostGIS + HTTPS, penjadwal alarm otomatis server, penyedia
+  tile resmi, signing keystore rilis Android, dan kalibrasi lapangan pada 2–3 truk.
 
 Lihat `docs/HANDOFF.md` untuk bukti pemeriksaan dan status terakhir.

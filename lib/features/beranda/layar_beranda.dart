@@ -34,8 +34,11 @@ class LayarBeranda extends StatelessWidget {
     );
     if (ya != true || !context.mounted) return;
     final berhasil = await state.keluar();
-    if (berhasil && context.mounted) {
+    if (!context.mounted) return;
+    if (berhasil) {
       buka(context, NamaRute.masuk, ganti: true);
+    } else if (state.pesanAkun case final teks?) {
+      pesan(context, teks);
     }
   }
 
@@ -46,6 +49,22 @@ class LayarBeranda extends StatelessWidget {
     return Layar(
       logo: true,
       tampilkanIndikatorDemo: false,
+      aksiSetelahLogo: Padding(
+        padding: const EdgeInsets.only(right: AppSpace.s8),
+        child: IconButton(
+          tooltip: 'Profil',
+          onPressed: s.akunSibuk ? null : () => buka(context, NamaRute.profil),
+          icon: CircleAvatar(
+            radius: 16,
+            backgroundColor: AppColors.aksenLembut,
+            foregroundColor: AppColors.aksenTeks,
+            foregroundImage: s.supir!.fotoProfil == null
+                ? null
+                : MemoryImage(s.supir!.fotoProfil!),
+            child: const Icon(Icons.person_outline_rounded, size: 20),
+          ),
+        ),
+      ),
       aksiKiri: TextButton.icon(
         onPressed: s.akunSibuk ? null : () => _konfirmasiKeluar(context),
         style: TextButton.styleFrom(
@@ -65,40 +84,45 @@ class LayarBeranda extends StatelessWidget {
           namaVendor: s.supir!.vendor.namaSingkat,
           onGanti: () => buka(context, NamaRute.pilihTruk),
         ),
-        Row(
-          mainAxisAlignment: adaRingkasan
-              ? MainAxisAlignment.spaceBetween
-              : MainAxisAlignment.center,
-          children: [
-            Flexible(
-              flex: 5,
-              child: ChipKesiapan(siap: s.semuaSiap, jumlah: s.jumlahSiap),
-            ),
-            if (adaRingkasan) ...[
-              const SizedBox(width: AppSpace.s8),
+        if (s.pelacakanTersedia) ...[
+          Row(
+            mainAxisAlignment: adaRingkasan
+                ? MainAxisAlignment.spaceBetween
+                : MainAxisAlignment.center,
+            children: [
               Flexible(
-                flex: 6,
-                child: TextButton(
-                  onPressed: () => buka(context, NamaRute.riwayat),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.aksenTeks,
-                    minimumSize: const Size(0, AppUkuran.targetSentuh),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.s8,
-                    ),
-                    textStyle: AppText.kecilTebal,
-                  ),
-                  child: const Text('Riwayat sesi', textAlign: TextAlign.end),
-                ),
+                flex: 5,
+                child: ChipKesiapan(siap: s.semuaSiap, jumlah: s.jumlahSiap),
               ),
+              if (adaRingkasan) ...[
+                const SizedBox(width: AppSpace.s8),
+                Flexible(
+                  flex: 6,
+                  child: TextButton(
+                    onPressed: () => buka(context, NamaRute.riwayat),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.aksenTeks,
+                      minimumSize: const Size(0, AppUkuran.targetSentuh),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.s8,
+                      ),
+                      textStyle: AppText.kecilTebal,
+                    ),
+                    child: const Text('Riwayat sesi', textAlign: TextAlign.end),
+                  ),
+                ),
+              ],
             ],
-          ],
-        ),
-        if (!s.semuaSiap)
-          Tombol(
-            'Periksa kesiapan HP',
-            sekunder: true,
-            onTap: () => buka(context, NamaRute.kesiapan),
+          ),
+          if (!s.semuaSiap)
+            Tombol(
+              'Periksa kesiapan HP',
+              sekunder: true,
+              onTap: () => buka(context, NamaRute.kesiapan),
+            ),
+        ] else
+          const BannerPeringatan(
+            'Pelacakan lokasi operasional hanya tersedia pada aplikasi Android. Akun dan penugasan nomor lambung Anda tetap aktif.',
           ),
         const SizedBox(height: AppSpace.s32),
         Center(
@@ -173,10 +197,24 @@ class LayarBeranda extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpace.s24),
-        if (s.pendingLama > 0)
+        if (s.loginDemo && s.pendingLama > 0)
           BannerPeringatan(
             '${s.pendingLama} titik sesi sebelumnya belum terkirim. Antrean tetap tersimpan selama demo ini terbuka.',
           ),
+        if (!s.loginDemo &&
+            (s.adaPenutupanBelumTerkonfirmasi || s.pendingLama > 0)) ...[
+          BannerPeringatan(
+            s.adaPenutupanBelumTerkonfirmasi
+                ? 'Penutupan shift sebelumnya masih menunggu jaringan (${s.pendingLama} titik tersisa). Data akan disinkronkan otomatis saat online.'
+                : '${s.pendingLama} titik lokasi dari sesi sebelumnya sedang menunggu sinkronisasi ke server.',
+          ),
+          Tombol(
+            'Sinkronkan sekarang',
+            sekunder: true,
+            sibuk: s.sedangSinkronisasi,
+            onTap: () => s.kirimSekarang(),
+          ),
+        ],
         if (s.pesanAkun case final pesan?) BannerPeringatan(pesan),
       ],
     );

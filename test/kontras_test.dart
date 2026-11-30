@@ -11,6 +11,10 @@ void main() {
       (AppColors.sukses, AppColors.suksesLembut),
       (AppColors.bahaya, AppColors.bahayaLembut),
       (AppColors.teksTerbalik, AppColors.bahaya),
+      (AppColors.teksTerbalik, AppColors.unguBrand),
+      (AppColors.unguBrand, AppColors.permukaan),
+      (AppColors.googleTeks, AppColors.permukaan),
+      (AppColors.teksTerbalikSekunder, AppColors.unguBrandTua),
       (AppColors.teksTerbalikSekunder, AppColors.gelap),
     ]) {
       final l = [pasangan.$1.computeLuminance(), pasangan.$2.computeLuminance()]

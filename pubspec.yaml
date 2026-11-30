@@ -43,6 +43,8 @@ dependencies:
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
   flutter_secure_storage: ^11.2.0
+  image_picker: ^1.2.4
+  google_sign_in: ^7.2.0
 
 dev_dependencies:
   flutter_test:
@@ -68,6 +70,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/branding/app_icon.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

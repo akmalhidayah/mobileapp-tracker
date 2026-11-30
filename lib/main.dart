@@ -1,16 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app_scope.dart';
 import 'app/routes.dart';
-import 'core/theme/app_theme.dart';
 import 'core/theme/app_space.dart';
+import 'core/theme/app_theme.dart';
 import 'core/widgets/bingkai_hp.dart';
 import 'core/widgets/komponen.dart';
 import 'data/services/akun_sopir_api.dart';
 import 'data/services/fake_tracking_service.dart';
+import 'data/services/layanan_perangkat.dart';
+import 'data/services/native_tracking_service.dart';
+import 'data/services/tracking_service.dart';
 import 'state/app_state.dart';
 
 void main() => runApp(const AplikasiSupir());
@@ -41,29 +45,60 @@ const _demo = kDebugMode && bool.fromEnvironment('AUTH_DEMO');
 class AplikasiSupir extends StatefulWidget {
   const AplikasiSupir({super.key, this.state});
   final AppState? state;
+
+  static AppState buatStatePlatform({
+    AkunSopirApi? apiOverride,
+    bool? demoOverride,
+  }) {
+    final modeDemo = demoOverride ?? _demo;
+    final api = modeDemo ? null : (apiOverride ?? _apiAkun());
+    final androidAsli =
+        !modeDemo && !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final TrackingService layanan = switch ((modeDemo, api, androidAsli)) {
+      (true, _, _) => FakeTrackingService(),
+      (false, final api?, true) => NativeTrackingService(api: api),
+      _ => PelacakanTidakTersediaService(),
+    };
+    return AppState(
+      layanan: layanan,
+      apiAkun: api,
+      layananPerangkat: androidAsli ? const AndroidLayananPerangkat() : null,
+      loginDemo: modeDemo,
+    );
+  }
+
   @override
   State<AplikasiSupir> createState() => _AplikasiSupirState();
 }
 
-class _AplikasiSupirState extends State<AplikasiSupir> {
-  late final AppState state =
-      widget.state ??
-      AppState(
-        layanan: FakeTrackingService(),
-        apiAkun: _apiAkun(),
-        preferensi: _demo ? null : SharedPreferencesAsync(),
-        loginDemo: _demo,
-      );
+class _AplikasiSupirState extends State<AplikasiSupir>
+    with WidgetsBindingObserver {
+  late final AppState state = widget.state ?? AplikasiSupir.buatStatePlatform();
+
   late Future<bool>? _pemulihan;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _pemulihan = state.perluPulihkanLogin ? state.pulihkanLogin() : null;
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState siklus) {
+    if (siklus == AppLifecycleState.resumed) {
+      if (state.kesiapanAsli) {
+        unawaited(state.segarkanKesiapanPerangkat());
+      }
+      if (state.perluSinkronisasiLatar) {
+        unawaited(state.cobaSinkronisasiLatar());
+      }
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (widget.state == null) state.dispose();
     super.dispose();
   }

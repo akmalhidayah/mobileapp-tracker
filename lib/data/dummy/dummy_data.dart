@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:latlong2/latlong.dart';
 
 import '../models/area_kerja.dart';
@@ -142,46 +144,61 @@ abstract final class DummyData {
     PengaturanHp.gps: true,
   };
 
-  static const _posisiMuat = LatLng(-4.7835447437522305, 119.62012886932237);
-  static const _posisiBongkar = LatLng(-4.818083399198741, 119.49784845111566);
+  static const _posisiMuat = LatLng(-4.7849554, 119.6192747);
+  static const _posisiBongkar = LatLng(-4.817798227401875, 119.48166950161819);
 
   // Pin hasil mapping yang juga menjadi ujung rute simulasi.
-  static const titikMuat = (nama: 'Limestone Crusher 2', posisi: _posisiMuat);
-  static const titikBongkar = (nama: 'Biringkassi', posisi: _posisiBongkar);
+  static const titikMuat = (
+    nama: 'Area Pengangkutan Clinker PT. Semen Tonasa',
+    posisi: _posisiMuat,
+  );
+  static const titikBongkar = (
+    nama: 'Area Pembongkaran Clinker PT. Semen Tonasa',
+    posisi: _posisiBongkar,
+  );
 
   static final areaMuat = AreaKerja(
     nama: titikMuat.nama,
     jenis: JenisArea.muat,
     durasiMinimum: const Duration(seconds: 4),
-    poligon: _poligonSimulasi(_posisiMuat),
+    poligon: _poligonMuat(_posisiMuat),
   );
 
   static final areaBongkar = AreaKerja(
     nama: titikBongkar.nama,
     jenis: JenisArea.bongkar,
     durasiMinimum: const Duration(seconds: 4),
-    poligon: _poligonSimulasi(_posisiBongkar),
+    // Ikuti tepi dermaga dengan tambahan sekitar 10 m di sisi selatan.
+    poligon: const [
+      LatLng(-4.8179988, 119.4814282),
+      LatLng(-4.8180807, 119.4815300),
+      LatLng(-4.8177703, 119.4852440),
+      LatLng(-4.8174011, 119.4854002),
+      LatLng(-4.8176876, 119.4814185),
+    ],
   );
 
-  // Kotak ilustrasi di sekitar pin agar ritase simulasi dapat dihitung.
-  static List<LatLng> _poligonSimulasi(LatLng pusat) {
-    const setengahSisi = 0.00075;
+  // Area muat menjangkau 150 m ke selatan dan 100 m ke tiga arah lainnya.
+  static List<LatLng> _poligonMuat(LatLng pusat) {
     final lat = pusat.latitude;
     final lon = pusat.longitude;
+    final latSelatan = lat - 150.0 / 110574.0;
+    final latUtara = lat + 100.0 / 110574.0;
+    final dLon = 100.0 / (111320.0 * math.cos(lat * math.pi / 180.0));
     return List.unmodifiable([
-      LatLng(lat - setengahSisi, lon - setengahSisi),
-      LatLng(lat - setengahSisi, lon + setengahSisi),
-      LatLng(lat + setengahSisi, lon + setengahSisi),
-      LatLng(lat + setengahSisi, lon - setengahSisi),
+      LatLng(latSelatan, lon - dLon),
+      LatLng(latSelatan, lon + dLon),
+      LatLng(latUtara, lon + dLon),
+      LatLng(latUtara, lon - dLon),
     ]);
   }
 
   // Rute demo sama dengan dashboard (OSRM/FOSSGIS, data OpenStreetMap).
-  // Segmen pendek dari jalan ke pin adalah ilustrasi.
+  // Segmen dari ujung jalan servis ke titik bongkar mengikuti garis dermaga pada peta.
   static const Rute ruteHauling = Rute(
-    nama: 'Limestone Crusher 2 – Biringkassi',
+    nama: 'Area Pengangkutan Clinker PT. Semen Tonasa – Area Pembongkaran Clinker PT. Semen Tonasa',
     toleransiMeter: 30,
-    versi: 2,
+    versi: 4,
     garis: [
       _posisiMuat,
       LatLng(-4.787019, 119.619387),
@@ -203,11 +220,48 @@ abstract final class DummyData {
       LatLng(-4.814974, 119.545397),
       LatLng(-4.813215, 119.540819),
       LatLng(-4.8146665, 119.5221265),
-      LatLng(-4.816118, 119.503434),
-      LatLng(-4.817203, 119.503368),
-      LatLng(-4.817425, 119.499013),
-      LatLng(-4.817972, 119.498981),
+      LatLng(-4.8161176, 119.5034342),
+      LatLng(-4.8162035, 119.5022881),
+      LatLng(-4.8168396, 119.4938008),
+      LatLng(-4.816887, 119.493670),
+      LatLng(-4.817560, 119.485430),
+      LatLng(-4.817530, 119.485300),
       _posisiBongkar,
     ],
   );
+
+  /// Dua jalur alternatif dari Area Muat yang bertemu dan menyatu di Jalan Utama.
+  static const List<List<LatLng>> cabangRuteHauling = [
+    [
+      _posisiMuat,
+      LatLng(-4.784945, 119.618373),
+      LatLng(-4.784640, 119.617800),
+      LatLng(-4.783676, 119.616450),
+      LatLng(-4.783676, 119.615921),
+      LatLng(-4.783692, 119.615330),
+      LatLng(-4.783686, 119.614557),
+      LatLng(-4.784736, 119.614080),
+      LatLng(-4.785914, 119.613563),
+      LatLng(-4.787156, 119.612985),
+      LatLng(-4.788377, 119.612448),
+      LatLng(-4.789234, 119.612056),
+      LatLng(-4.789808, 119.611832),
+    ],
+    [
+      LatLng(-4.784945, 119.618373),
+      LatLng(-4.785405, 119.616350),
+      LatLng(-4.785405, 119.616028),
+      LatLng(-4.785539, 119.615835),
+      LatLng(-4.785807, 119.615599),
+      LatLng(-4.786128, 119.615303),
+      LatLng(-4.786450, 119.615030),
+      LatLng(-4.786664, 119.614917),
+      LatLng(-4.786878, 119.614955),
+      LatLng(-4.787139, 119.615062),
+      LatLng(-4.787237, 119.614579),
+      LatLng(-4.787215, 119.614042),
+      LatLng(-4.787274, 119.613505),
+      LatLng(-4.787156, 119.612985),
+    ],
+  ];
 }

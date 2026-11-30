@@ -13,6 +13,27 @@ import '../models/vendor.dart';
 
 typedef ProfilSopir = ({Supir supir, int? trukTerpilihId, bool sudahSetuju});
 
+typedef KonfigurasiTelemetri = ({
+  int rekamBergerakDetik,
+  int rekamDiamDetik,
+  int uploadDetik,
+});
+
+typedef InfoMulaiShift = ({
+  String sessionId,
+  int trukId,
+  DateTime mulai,
+  KonfigurasiTelemetri konfigurasi,
+});
+
+typedef HasilKirimTitik = ({
+  int ackSeq,
+  String status,
+  int ritase,
+  bool perluDicek,
+  KonfigurasiTelemetri konfigurasi,
+});
+
 // Naikkan bersama versi kebijakan Django saat teks persetujuan berubah.
 const versiPersetujuanSopir = 1;
 
@@ -38,6 +59,11 @@ class AkunSopirApi {
   final FlutterSecureStorage? _penyimpanan;
   String get _kunciToken => 'tracker_tonasa_login:${alamat.origin}';
   String? _token;
+  int? _pengemudiId;
+  String? _googleClientId;
+  String? get token => _token;
+  int? get pengemudiId => _pengemudiId;
+  String? get googleClientId => _googleClientId;
 
   static Uri? alamatServer(String nilai) {
     if (nilai.isEmpty && kDebugMode) {
@@ -59,8 +85,11 @@ class AkunSopirApi {
     if (uri.scheme == 'https') return uri;
     if (!kDebugMode || uri.scheme != 'http') return null;
     const loopback = {'127.0.0.1', 'localhost', '::1', '10.0.2.2'};
-    final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
-    return loopback.contains(uri.host) || (ios && _ipPrivat(uri.host))
+    final mobile =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.android);
+    return loopback.contains(uri.host) || (mobile && _ipPrivat(uri.host))
         ? uri
         : null;
   }
@@ -100,11 +129,52 @@ class AkunSopirApi {
         'Terlalu banyak percobaan. Tunggu dan coba lagi.',
       );
     }
+    return _simpanLogin(respons);
+  }
+
+  Future<String?> ambilClientIdGoogle() async {
+    if (_googleClientId case final ada? when ada.isNotEmpty) return ada;
+    final respons = await _kirim('google/config');
+    if (respons.statusCode != 200) return null;
+    final id = (_dekodeObjek(respons)['client_id'] as String?)?.trim();
+    if (id != null && id.isNotEmpty) _googleClientId = id;
+    return _googleClientId;
+  }
+
+  Future<ProfilSopir> masukGoogle(String idToken) async {
+    final respons = await _kirim(
+      'google/login',
+      data: {'id_token': idToken, 'instalasi': await _instalasi()},
+    );
+    if (respons.statusCode != 200) {
+      throw KesalahanAkun(
+        _pesanDetail(respons) ?? 'Belum bisa masuk dengan Google. Coba lagi.',
+      );
+    }
+    return _simpanLogin(respons);
+  }
+
+  Future<ProfilSopir> hubungkanGoogle(String idToken, String pin) async {
+    final respons = await _terautentikasi(
+      'google/link',
+      data: {'id_token': idToken, 'pin_lama': pin},
+      token: _token,
+    );
+    if (respons.statusCode != 200) {
+      throw KesalahanAkun(
+        _pesanDetail(respons) ?? 'Akun Google belum bisa dihubungkan.',
+      );
+    }
+    return _profil(_json(respons));
+  }
+
+  Future<ProfilSopir> _simpanLogin(http.Response respons) async {
     final data = _json(respons);
     final profil = _profil(data);
     final token = data['token'] as String;
     await _penyimpanan?.write(key: _kunciToken, value: token);
     _token = token;
+    _pengemudiId = profil.supir.id;
     return profil;
   }
 
@@ -114,6 +184,7 @@ class AkunSopirApi {
     try {
       final profil = await _periksa(token);
       _token = token;
+      _pengemudiId = profil.supir.id;
       return profil;
     } on KesalahanAkun catch (error) {
       if (error.sesiHabis) return null;
@@ -121,7 +192,11 @@ class AkunSopirApi {
     }
   }
 
-  Future<ProfilSopir> periksaSesi() => _periksa(_token);
+  Future<ProfilSopir> periksaSesi() async {
+    final profil = await _periksa(_token);
+    _pengemudiId = profil.supir.id;
+    return profil;
+  }
 
   Future<ProfilSopir> _periksa(String? token) async {
     final respons = await _terautentikasi(
@@ -138,14 +213,23 @@ class AkunSopirApi {
         'Versi persetujuan berbeda dengan server. Hubungi admin untuk pembaruan aplikasi.',
       );
     }
+    if ((data['google_client_id'] as String?)?.trim() case final id?
+        when id.isNotEmpty) {
+      _googleClientId = id;
+    }
     final profil = data['pengemudi'] as Map<String, dynamic>;
     final perusahaan = data['ekspeditur'] as Map<String, dynamic>;
+    final foto = profil['foto_profil'] as String?;
     final id = perusahaan['id'].toString();
     final truk = data['truk'] as List;
     return (
       supir: Supir(
+        id: (profil['id'] as num?)?.toInt(),
         nama: profil['nama'] as String,
         noHp: profil['nomor_hp'] as String,
+        email: (profil['email'] as String?) ?? '',
+        googleTerhubung: profil['google_terhubung'] == true,
+        fotoProfil: foto == null || foto.isEmpty ? null : base64Decode(foto),
         vendor: Vendor(
           id: id,
           nama: perusahaan['nama'] as String,
@@ -167,6 +251,66 @@ class AkunSopirApi {
       trukTerpilihId: data['truk_terpilih_id'] as int?,
       sudahSetuju: data['sudah_setuju'] == true,
     );
+  }
+
+  Future<ProfilSopir> simpanProfil({
+    required String nama,
+    required String email,
+    required String noHp,
+    String? pinLama,
+    Uint8List? foto,
+  }) async {
+    final respons = await _terautentikasi(
+      'profile',
+      data: {
+        'nama': nama,
+        'email': email,
+        'nomor_hp': noHp,
+        'pin_lama': ?pinLama,
+        if (foto != null) 'foto_profil': base64Encode(foto),
+      },
+      token: _token,
+    );
+    if (respons.statusCode != 200) {
+      throw KesalahanAkun(
+        _pesanPerubahanProfil(respons) ?? 'Profil gagal disimpan. Coba lagi.',
+      );
+    }
+    return _profil(_json(respons));
+  }
+
+  Future<void> ubahPin({
+    required String pinLama,
+    required String pinBaru,
+  }) async {
+    final respons = await _terautentikasi(
+      'change-pin',
+      data: {'pin_lama': pinLama, 'pin_baru': pinBaru},
+      token: _token,
+    );
+    if (respons.statusCode != 204) {
+      throw KesalahanAkun(
+        _pesanPerubahanProfil(respons) ?? 'PIN gagal diubah. Coba lagi.',
+      );
+    }
+  }
+
+  static String? _pesanPerubahanProfil(http.Response respons) {
+    final detail = _pesanDetail(respons);
+    if (detail != null) return detail;
+    if (respons.statusCode != 400) return null;
+    final data = _dekodeObjek(respons);
+    for (final (kunci, pesan) in [
+      ('nama', 'Masukkan nama dengan panjang maksimal 120 karakter.'),
+      ('email', 'Masukkan alamat email yang valid.'),
+      ('nomor_hp', 'Masukkan nomor HP Indonesia yang valid (08 atau +62).'),
+      ('foto_profil', 'Pilih foto JPEG, PNG, atau WebP maksimal 1 MB.'),
+      ('pin_lama', 'PIN harus tepat 6 digit angka.'),
+      ('pin_baru', 'PIN harus tepat 6 digit angka.'),
+    ]) {
+      if (data.containsKey(kunci)) return pesan;
+    }
+    return null;
   }
 
   Future<void> setuju() async {
@@ -203,14 +347,130 @@ class AkunSopirApi {
     if (_token == null) return;
     final respons = await _kirim('logout', data: const {}, token: _token);
     if (respons.statusCode != 204 && respons.statusCode != 401) {
-      throw const KesalahanAkun('Belum bisa keluar. Coba lagi.');
+      throw KesalahanAkun(
+        _pesanDetail(respons) ?? 'Belum bisa keluar. Coba lagi.',
+      );
     }
     await _hapusToken();
   }
 
+  Future<InfoMulaiShift> mulaiShift({
+    required int trukId,
+    DateTime? mulai,
+    bool simulasi = false,
+  }) async {
+    final respons = await _terautentikasi(
+      '/api/v1/driver/shifts/start/',
+      data: {
+        'truk_id': trukId,
+        if (mulai != null) 'mulai': mulai.toUtc().toIso8601String(),
+        if (simulasi) 'simulasi': true,
+      },
+      token: _token,
+    );
+    if (respons.statusCode != 200 && respons.statusCode != 201) {
+      throw KesalahanAkun(
+        _pesanDetail(respons) ??
+            'Sesi shift belum bisa dimulai. Periksa penugasan truk Anda.',
+      );
+    }
+    final data = _dekodeObjek(respons);
+    return (
+      sessionId: data['session_id'] as String,
+      trukId: data['truck_id'] as int,
+      mulai: DateTime.parse(data['mulai'] as String),
+      konfigurasi: _bacaKonfigurasi(data['config']),
+    );
+  }
+
+  Future<void> selesaiShift({
+    required String sessionId,
+    DateTime? selesai,
+    bool otomatis = false,
+  }) async {
+    final respons = await _terautentikasi(
+      '/api/v1/driver/shifts/stop/',
+      data: {
+        'session_id': sessionId,
+        if (selesai != null) 'selesai': selesai.toUtc().toIso8601String(),
+        'otomatis': otomatis,
+      },
+      token: _token,
+    );
+    if (respons.statusCode != 200 &&
+        respons.statusCode != 204 &&
+        respons.statusCode != 404) {
+      throw KesalahanAkun(
+        _pesanDetail(respons) ?? 'Sesi shift belum tercatat selesai di server.',
+      );
+    }
+  }
+
+  Future<HasilKirimTitik> kirimTitik({
+    required String sessionId,
+    int? trukId,
+    required List<Map<String, Object?>> points,
+    List<Map<String, Object?>> events = const [],
+  }) async {
+    final respons = await _terautentikasi(
+      '/api/v1/tracks/',
+      data: {
+        'session_id': sessionId,
+        'truck_id': ?trukId,
+        'app_version': '1.0.0',
+        'points': points,
+        if (events.isNotEmpty) 'events': events,
+      },
+      token: _token,
+    );
+    if (respons.statusCode != 200) {
+      throw KesalahanAkun(
+        _pesanDetail(respons) ?? 'Pengiriman lokasi belum berhasil.',
+      );
+    }
+    final data = _dekodeObjek(respons);
+    return (
+      ackSeq: (data['ack_seq'] as num).toInt(),
+      status: (data['status'] as String?) ?? 'kosong',
+      ritase: (data['ritase'] as num?)?.toInt() ?? 0,
+      perluDicek: data['perlu_dicek'] == true,
+      konfigurasi: _bacaKonfigurasi(data['config']),
+    );
+  }
+
+  static KonfigurasiTelemetri _bacaKonfigurasi(Object? mentah) {
+    final map = mentah is Map<String, dynamic>
+        ? mentah
+        : const <String, dynamic>{};
+    int angka(String kunci, int bawaan, int min) {
+      final nilai = (map[kunci] as num?)?.toInt() ?? bawaan;
+      return nilai < min ? min : nilai;
+    }
+
+    return (
+      rekamBergerakDetik: angka('record_moving_s', 30, 1),
+      rekamDiamDetik: angka('record_idle_s', 120, 5),
+      uploadDetik: angka('upload_s', 30, 5),
+    );
+  }
+
+  static String? _pesanDetail(http.Response respons) {
+    try {
+      final data = jsonDecode(utf8.decode(respons.bodyBytes));
+      if (data is Map<String, dynamic> && data['detail'] is String) {
+        return data['detail'] as String;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static Map<String, dynamic> _dekodeObjek(http.Response respons) =>
+      jsonDecode(utf8.decode(respons.bodyBytes)) as Map<String, dynamic>;
+
   Future<void> _hapusToken() async {
     await _penyimpanan?.delete(key: _kunciToken);
     _token = null;
+    _pengemudiId = null;
   }
 
   Future<http.Response> _terautentikasi(
@@ -234,7 +494,8 @@ class AkunSopirApi {
     Map<String, Object>? data,
     String? token,
   }) async {
-    final uri = alamat.resolve('/api/v1/driver/$tujuan/');
+    final path = tujuan.startsWith('/') ? tujuan : '/api/v1/driver/$tujuan/';
+    final uri = alamat.resolve(path);
     final header = {
       'Accept': 'application/json',
       if (data != null) 'Content-Type': 'application/json',

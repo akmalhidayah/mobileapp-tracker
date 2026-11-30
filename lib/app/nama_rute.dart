@@ -5,6 +5,7 @@ abstract final class NamaRute {
   static const String kesiapan = '/kesiapan';
   static const String pilihTruk = '/pilih-truk';
   static const String beranda = '/beranda';
+  static const String profil = '/profil';
   static const String sesi = '/sesi';
   static const String peta = '/peta';
   static const String ringkasan = '/ringkasan';
@@ -21,6 +22,7 @@ abstract final class NamaRute {
     kesiapan,
     pilihTruk,
     beranda,
+    profil,
     sesi,
     peta,
     ringkasan,

@@ -34,6 +34,7 @@ class LayarRingkasan extends StatelessWidget {
     return Layar(
       judul: 'Ringkasan sesi',
       kembali: dariRiwayat,
+      tampilkanIndikatorDemo: state.loginDemo,
       aksi: kDebugMode ? tombolDebug(context) : null,
       children: [
         if (!dariRiwayat) ...[
@@ -60,6 +61,12 @@ class LayarRingkasan extends StatelessWidget {
           const BannerPeringatan(
             'Sesi dihentikan otomatis karena mencapai batas 16 jam.',
           ),
+        if (r.menungguSinkron)
+          BannerPeringatan(
+            !r.selesaiTerkonfirmasi
+                ? 'Penutupan shift dan ${r.pending} titik lokasi masih menunggu jaringan. Aplikasi akan mengirim ulang otomatis saat terhubung.'
+                : '${r.pending} titik lokasi masih menunggu dikirim ke server.',
+          ),
         KartuInfo(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,9 +87,24 @@ class LayarRingkasan extends StatelessWidget {
                 'Estimasi muatan',
                 kapasitas == null ? '—' : '${tampil(r.ritase * kapasitas)} ton',
               ),
+              BarisRingkasan(
+                'Status sinkronisasi',
+                r.menungguSinkron
+                    ? (state.sedangSinkronisasi
+                          ? 'Menyinkronkan…'
+                          : 'Menunggu jaringan')
+                    : 'Tersinkron ke server',
+              ),
             ],
           ),
         ),
+        if (r.menungguSinkron && !state.loginDemo)
+          Tombol(
+            'Sinkronkan sekarang',
+            sekunder: true,
+            sibuk: state.sedangSinkronisasi,
+            onTap: () => state.kirimSekarang(),
+          ),
         Text(
           'Estimasi muatan dihitung dari ritase × kapasitas truk. '
           'Berat muatan aktual dan rekap harian per ekspeditur disiapkan '

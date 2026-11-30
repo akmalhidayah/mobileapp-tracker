@@ -63,6 +63,8 @@ class PetaSesi extends StatefulWidget {
 }
 
 class PetaSesiState extends State<PetaSesi> {
+  static final _garisArea = StrokePattern.dashed(segments: const [6, 4]);
+
   // Lunakkan warna tile saja; rute, ikon, dan status tetap kontras.
   static const _warnaRingkas = ColorFilter.matrix(<double>[
     // R, G, B, A, terang
@@ -104,12 +106,13 @@ class PetaSesiState extends State<PetaSesi> {
   void seluruhRute() {
     if (!_siap) return;
     setState(() => _ikuti = false);
+    final state = AppScope.baca(context);
     _controller.fitCamera(
       CameraFit.bounds(
         bounds: LatLngBounds.fromPoints([
-          ...AppScope.baca(context).ruteHauling.garis,
-          DummyData.titikMuat.posisi,
-          DummyData.titikBongkar.posisi,
+          ...state.ruteHauling.garis,
+          ...state.areaMuat.poligon,
+          ...state.areaBongkar.poligon,
         ]),
         padding: const EdgeInsets.fromLTRB(
           AppSpace.s32,
@@ -215,15 +218,34 @@ class PetaSesiState extends State<PetaSesi> {
                           errorTileCallback: (_, _, _) => _gagalTile(),
                         ),
                       ),
+                    PolygonLayer(
+                      polygons: [
+                        for (final (area, warna) in [
+                          (state.areaMuat, AppColors.sukses),
+                          (state.areaBongkar, AppColors.titikBongkar),
+                        ])
+                          Polygon(
+                            points: area.poligon,
+                            color: warna.withValues(alpha: .14),
+                            borderColor: warna,
+                            borderStrokeWidth: 2,
+                            pattern: _garisArea,
+                          ),
+                      ],
+                    ),
                     PolylineLayer(
                       polylines: [
-                        Polyline(
-                          points: rute,
-                          color: AppColors.ruteGaris,
-                          strokeWidth: AppUkuran.ruteTengah,
-                          borderColor: AppColors.ruteDasar,
-                          borderStrokeWidth: 2,
-                        ),
+                        for (final jalur in [
+                          rute,
+                          ...DummyData.cabangRuteHauling,
+                        ])
+                          Polyline(
+                            points: jalur,
+                            color: AppColors.ruteGaris,
+                            strokeWidth: AppUkuran.ruteTengah,
+                            borderColor: AppColors.ruteDasar,
+                            borderStrokeWidth: 2,
+                          ),
                         if (s.jejak.length > 1)
                           Polyline(
                             points: s.jejak.map((t) => t.posisi).toList(),
