@@ -214,17 +214,23 @@ class _LambangTracker extends StatelessWidget {
     ),
     child: ClipRRect(
       borderRadius: BorderRadius.circular(ukuran * 0.24),
-      child: Image.asset(
-        'assets/branding/app_icon.png',
-        fit: BoxFit.cover,
-        excludeFromSemantics: true,
-        errorBuilder: (_, _, _) => Container(
-          color: AppColors.aksen,
-          alignment: Alignment.center,
-          child: const Icon(
-            Icons.local_shipping_rounded,
-            size: AppUkuran.ikonBesar,
-            color: AppColors.permukaan,
+      child: ColoredBox(
+        color: AppColors.permukaan,
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: Image.asset(
+            'assets/branding/app_icon.png',
+            fit: BoxFit.contain,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => Container(
+              color: AppColors.aksen,
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.local_shipping_rounded,
+                size: AppUkuran.ikonBesar,
+                color: AppColors.permukaan,
+              ),
+            ),
           ),
         ),
       ),
