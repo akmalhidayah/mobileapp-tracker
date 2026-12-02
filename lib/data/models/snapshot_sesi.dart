@@ -15,6 +15,8 @@ class SnapshotSesi {
     this.otomatis = false,
     this.perluDicek = false,
     this.selesaiTerkonfirmasi = true,
+    this.opsiPengembangAktif = false,
+    this.lokasiPalsu = false,
     required this.waktu,
     required this.durasi,
     required this.posisi,
@@ -33,8 +35,9 @@ class SnapshotSesi {
   final String nomorTruk;
   final bool aktif, izinLokasi, sedangKirim, gagalKirim;
   final bool pengingat12Jam, otomatis, perluDicek, selesaiTerkonfirmasi;
+  final bool opsiPengembangAktif, lokasiPalsu;
   int get totalRekaman => titikTerkirim + belumTerkirim;
-  bool get lokasiTersedia => gpsAktif && izinLokasi;
+  bool get lokasiTersedia => gpsAktif && izinLokasi && !lokasiPalsu;
   DateTime get mulai => waktu.subtract(durasi);
 
   /// Maksimal titik jejak yang disimpan untuk digambar di peta.

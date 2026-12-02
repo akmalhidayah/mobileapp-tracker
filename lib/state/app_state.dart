@@ -29,6 +29,9 @@ class AppState extends ChangeNotifier {
        _perangkat = layananPerangkat {
     _langganan = _layanan.perubahan.listen((s) {
       _sesi = s;
+      if (_perangkat != null && s.aktif) {
+        _opsiPengembangPerangkat = s.opsiPengembangAktif;
+      }
       _ikatSesiKeSupirAktif(s);
       _beriTahu();
     });
@@ -41,6 +44,7 @@ class AppState extends ChangeNotifier {
   late final StreamSubscription<SnapshotSesi> _langganan;
   Supir? _supir;
   bool _setuju = false, _mulai = false, _selesai = false, _dibuang = false;
+  bool _opsiPengembangPerangkat = false;
   final _kesiapan = Map<PengaturanHp, bool>.of(DummyData.kesiapanAwal);
   Truk? _truk;
   SnapshotSesi? _sesi;
@@ -117,11 +121,26 @@ class AppState extends ChangeNotifier {
   Future<void> segarkanKesiapanPerangkat() async {
     final perangkat = _perangkat;
     if (perangkat == null || _dibuang) return;
-    final terbaru = await perangkat.statusKesiapan();
+    final terbaru = await perangkat.statusLengkap();
     if (_dibuang) return;
     _kesiapan
       ..clear()
-      ..addAll(terbaru);
+      ..addAll(terbaru.kesiapan);
+    _opsiPengembangPerangkat = terbaru.opsiPengembang;
+    _beriTahu();
+  }
+
+  bool get opsiPengembangAktif => _opsiPengembangPerangkat;
+
+  Future<void> bukaPengaturanOpsiPengembang() async {
+    final perangkat = _perangkat;
+    if (perangkat == null || _dibuang) return;
+    final terbaru = await perangkat.bukaOpsiPengembang();
+    if (_dibuang) return;
+    _kesiapan
+      ..clear()
+      ..addAll(terbaru.kesiapan);
+    _opsiPengembangPerangkat = terbaru.opsiPengembang;
     _beriTahu();
   }
 
@@ -638,14 +657,17 @@ class AppState extends ChangeNotifier {
     _tileGagal = false;
     _mulai = false;
     _selesai = false;
+    _opsiPengembangPerangkat = false;
     _kesiapan
       ..clear()
       ..addAll(DummyData.kesiapanAwal);
     if (_perangkat case final perangkat?) {
-      final terbaru = await perangkat.resetKesiapan();
+      await perangkat.resetKesiapan();
+      final lengkap = await perangkat.statusLengkap();
       _kesiapan
         ..clear()
-        ..addAll(terbaru);
+        ..addAll(lengkap.kesiapan);
+      _opsiPengembangPerangkat = lengkap.opsiPengembang;
     }
     await _preferensi?.remove(_kunciKesiapan);
     _beriTahu();

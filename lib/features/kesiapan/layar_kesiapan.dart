@@ -228,6 +228,17 @@ class LayarKesiapan extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: AppText.kecil,
                       ),
+                      if (s.opsiPengembangAktif) ...[
+                        const SizedBox(height: AppSpace.s16),
+                        BannerPeringatan(
+                          'Fitur Opsi Pengembang sedang aktif di HP ini. Matikan Opsi Pengembang untuk mencegah penggunaan lokasi palsu selama shift.',
+                          bahaya: true,
+                          aksiLabel: s.kesiapanAsli ? 'Buka Opsi Pengembang' : null,
+                          onAksi: s.kesiapanAsli
+                              ? () => s.bukaPengaturanOpsiPengembang()
+                              : null,
+                        ),
+                      ],
                       const SizedBox(height: AppSpace.s24),
                       Row(
                         children: [

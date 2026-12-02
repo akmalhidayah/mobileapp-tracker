@@ -5,7 +5,9 @@ import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.location.Location
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
@@ -31,6 +33,7 @@ class PengelolaIzinPerangkat(private val context: Context) {
             "optimasiBaterai" to optimasiBateraiDikecualikan(context),
             "mulaiOtomatis" to mulaiOtomatisSiap(),
             "gps" to gpsMenyala(context),
+            "opsiPengembang" to opsiPengembangAktif(context),
         )
     }
 
@@ -42,6 +45,12 @@ class PengelolaIzinPerangkat(private val context: Context) {
             "mulaiOtomatis" -> bukaAtauKonfirmasiAutostart(activity, result)
             "gps" -> {
                 bukaIntentAman(activity, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                result.success(statusSemua())
+            }
+            "opsiPengembang" -> {
+                if (!bukaIntentAman(activity, Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))) {
+                    bukaIntentAman(activity, Intent(Settings.ACTION_SETTINGS))
+                }
                 result.success(statusSemua())
             }
             "konfirmasiMulaiOtomatis" -> {
@@ -317,6 +326,44 @@ class PengelolaIzinPerangkat(private val context: Context) {
             return LocationManagerCompat.isLocationEnabled(lm) &&
                 (lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
                     lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
+        }
+
+        fun opsiPengembangAktif(context: Context): Boolean {
+            return runCatching {
+                Settings.Global.getInt(
+                    context.contentResolver,
+                    Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,
+                    0
+                ) != 0
+            }.getOrDefault(false)
+        }
+
+        fun aplikasiDebuggable(context: Context): Boolean {
+            return (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        }
+
+        fun perangkatEmulator(): Boolean {
+            val fp = Build.FINGERPRINT.lowercase()
+            val model = Build.MODEL.lowercase()
+            val produk = Build.PRODUCT.lowercase()
+            return fp.startsWith("generic") ||
+                fp.contains("emulator") ||
+                model.contains("sdk_gphone") ||
+                model.contains("emulator") ||
+                model.contains("android sdk built for") ||
+                produk.contains("sdk")
+        }
+
+        fun lokasiDariMockProvider(context: Context, lokasi: Location): Boolean {
+            val mock = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                lokasi.isMock
+            } else {
+                @Suppress("DEPRECATION")
+                lokasi.isFromMockProvider
+            }
+            if (!mock) return false
+            if (aplikasiDebuggable(context) && perangkatEmulator()) return false
+            return true
         }
     }
 }

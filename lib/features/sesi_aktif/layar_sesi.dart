@@ -61,6 +61,20 @@ class LayarSesi extends StatelessWidget {
         children: [
           HeaderSesi(snapshot: s),
           const SizedBox(height: AppSpace.s16),
+          if (s.lokasiPalsu)
+            BannerPeringatan(
+              'Lokasi palsu (Fake GPS) terdeteksi! Titik lokasi ditolak dan dilaporkan ke Admin. Matikan aplikasi lokasi palsu dan Opsi Pengembang sekarang.',
+              bahaya: true,
+              aksiLabel: asli ? 'Buka Opsi Pengembang' : null,
+              onAksi: asli ? () => state.bukaPengaturanOpsiPengembang() : null,
+            )
+          else if (state.opsiPengembangAktif)
+            BannerPeringatan(
+              'Fitur Opsi Pengembang sedang aktif selama sesi kerja. Matikan Opsi Pengembang agar keaslian lokasi terjaga.',
+              bahaya: true,
+              aksiLabel: asli ? 'Buka Opsi Pengembang' : null,
+              onAksi: asli ? () => state.bukaPengaturanOpsiPengembang() : null,
+            ),
           if (!s.gpsAktif)
             const BannerPeringatan(
               'GPS mati. Perekaman lokasi dijeda; durasi sesi tetap berjalan.',

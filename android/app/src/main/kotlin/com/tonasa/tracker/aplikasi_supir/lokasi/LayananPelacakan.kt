@@ -51,6 +51,9 @@ class LayananPelacakan : Service() {
     private var jedaBackoffDetik = 0
     private var gpsAktifTerakhir = true
     private var izinLokasiTerakhir = true
+    private var opsiPengembangTerakhir = false
+    private var lokasiPalsuAktif = false
+    private var waktuEventMockTerakhirMs = 0L
     private var bateraiPersen = 100
     private var sedangDicas = true
     private var bateraiRendahTercatat = false
@@ -118,6 +121,7 @@ class LayananPelacakan : Service() {
                 )
                 lepasListenerLokasi()
                 hapusNotifikasiArea()
+                hapusNotifikasiKeamanan()
                 perbaruiNotifikasiSinkronisasiAkhir(sesi.nomorTruk)
                 kirimNotifikasi(
                     judul = "Sesi berakhir otomatis (16 jam)",
@@ -184,8 +188,10 @@ class LayananPelacakan : Service() {
                     perbaruiNotifikasiSinkronisasiAkhir(sesi.nomorTruk)
                 }
                 // Hentikan perekaman lokasi langsung saat itu juga.
+                lokasiPalsuAktif = false
                 lepasListenerLokasi()
                 hapusNotifikasiArea()
+                hapusNotifikasiKeamanan()
                 pancarkanStatusKeFlutter()
                 jedaBackoffDetik = 0
                 picuSinkronisasiSekarang()
@@ -229,7 +235,19 @@ class LayananPelacakan : Service() {
         )
         gpsAktifTerakhir = PengelolaIzinPerangkat.gpsMenyala(this)
         izinLokasiTerakhir = PengelolaIzinPerangkat.izinLokasiDasar(this)
-        jadwalUploadBerikutnyaMs = System.currentTimeMillis() + sesi.uploadDetik * 1000L
+        opsiPengembangTerakhir = PengelolaIzinPerangkat.opsiPengembangAktif(this)
+        lokasiPalsuAktif = false
+        if (opsiPengembangTerakhir) {
+            penyimpanan.tambahKejadian(sesi.sessionId, System.currentTimeMillis(), "dev_options_on")
+            kirimNotifikasi(
+                judul = "Opsi Pengembang Aktif",
+                isi = "Matikan fitur Opsi Pengembang di Pengaturan HP selama shift kerja berlangsung.",
+                id = ID_NOTIFIKASI_KEAMANAN,
+            )
+            jadwalUploadBerikutnyaMs = System.currentTimeMillis() + 3_000L
+        } else {
+            jadwalUploadBerikutnyaMs = System.currentTimeMillis() + sesi.uploadDetik * 1000L
+        }
 
         pasangListenerLokasi(sesi.rekamBergerakDetik * 1000L, rekamLokasiTerakhirSegera = sesi.seqBerikutnya == 0)
         handlerUtama.removeCallbacks(detakPerDetik)
@@ -362,7 +380,10 @@ class LayananPelacakan : Service() {
                 .getOrNull()?.let(::add)
             runCatching { locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }
                 .getOrNull()?.let(::add)
-        }.filter { sekarang - it.time <= 120_000L }
+        }.filter {
+            sekarang - it.time <= 120_000L &&
+                !PengelolaIzinPerangkat.lokasiDariMockProvider(this, it)
+        }
         return kandidat.minByOrNull { it.accuracy }
     }
 
@@ -376,6 +397,36 @@ class LayananPelacakan : Service() {
     private fun tanganiLokasiBaru(lokasi: Location, paksaRekamAwal: Boolean = false) {
         val sesi = penyimpanan.ambilSesiAktif() ?: return
         val sekarang = System.currentTimeMillis()
+        if (PengelolaIzinPerangkat.lokasiDariMockProvider(this, lokasi)) {
+            val berubah = !lokasiPalsuAktif
+            lokasiPalsuAktif = true
+            if (berubah || (sekarang - waktuEventMockTerakhirMs) >= 300_000L) {
+                waktuEventMockTerakhirMs = sekarang
+                penyimpanan.tambahKejadian(sesi.sessionId, sekarang, "mock_location")
+                penyimpanan.perbaruiStatusLokal(
+                    sessionId = sesi.sessionId,
+                    status = sesi.statusPerjalanan,
+                    ritase = sesi.ritase,
+                    perluDicek = true,
+                    pengingat12Jam = sesi.pengingat12Jam,
+                )
+                kirimNotifikasi(
+                    judul = "Lokasi Palsu Terdeteksi!",
+                    isi = "Aplikasi Fake GPS terdeteksi. Titik lokasi ditolak dan dilaporkan ke Admin. Matikan aplikasi lokasi palsu sekarang.",
+                    id = ID_NOTIFIKASI_KEAMANAN,
+                )
+                picuSinkronisasiSekarang()
+            } else {
+                pancarkanStatusKeFlutter()
+            }
+            return
+        }
+        if (lokasiPalsuAktif) {
+            lokasiPalsuAktif = false
+            if (!opsiPengembangTerakhir) {
+                hapusNotifikasiKeamanan()
+            }
+        }
         if (lokasi.provider == LocationManager.GPS_PROVIDER) {
             waktuFixGpsMurniMs = sekarang
         } else if (lokasi.provider == LocationManager.NETWORK_PROVIDER &&
@@ -456,7 +507,23 @@ class LayananPelacakan : Service() {
         val sekarang = System.currentTimeMillis()
         val gpsKini = PengelolaIzinPerangkat.gpsMenyala(this)
         val izinKini = PengelolaIzinPerangkat.izinLokasiDasar(this)
+        val opsiDevKini = PengelolaIzinPerangkat.opsiPengembangAktif(this)
         var adaKejadianPenting = false
+
+        if (opsiDevKini != opsiPengembangTerakhir) {
+            opsiPengembangTerakhir = opsiDevKini
+            if (opsiDevKini) {
+                penyimpanan.tambahKejadian(sesi.sessionId, sekarang, "dev_options_on")
+                kirimNotifikasi(
+                    judul = "Opsi Pengembang Aktif",
+                    isi = "Matikan fitur Opsi Pengembang di Pengaturan HP selama shift kerja berlangsung.",
+                    id = ID_NOTIFIKASI_KEAMANAN,
+                )
+                adaKejadianPenting = true
+            } else if (!lokasiPalsuAktif) {
+                hapusNotifikasiKeamanan()
+            }
+        }
 
         if (gpsKini != gpsAktifTerakhir) {
             gpsAktifTerakhir = gpsKini
@@ -721,6 +788,10 @@ class LayananPelacakan : Service() {
         getSystemService(NotificationManager::class.java)?.cancel(ID_NOTIFIKASI_AREA)
     }
 
+    private fun hapusNotifikasiKeamanan() {
+        getSystemService(NotificationManager::class.java)?.cancel(ID_NOTIFIKASI_KEAMANAN)
+    }
+
     private fun kirimNotifikasi(
         judul: String,
         isi: String,
@@ -760,6 +831,7 @@ class LayananPelacakan : Service() {
         private const val ID_NOTIFIKASI_UTAMA = 3101
         const val ID_NOTIFIKASI_PERINGATAN = 3102
         private const val ID_NOTIFIKASI_AREA = 3103
+        private const val ID_NOTIFIKASI_KEAMANAN = 3104
 
         const val PENGINGAT_12_JAM_MS = 12L * 60L * 60L * 1000L
         const val BATAS_16_JAM_MS = 16L * 60L * 60L * 1000L
@@ -810,6 +882,8 @@ class LayananPelacakan : Service() {
                 sedangDicas = dicas,
                 sedangKirim = sedangKirim,
                 gagalKirim = gagalKirim,
+                opsiPengembangAktif = PengelolaIzinPerangkat.opsiPengembangAktif(context),
+                lokasiPalsu = instansAktif?.lokasiPalsuAktif == true,
             )
         }
     }

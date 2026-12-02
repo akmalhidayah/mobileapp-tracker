@@ -587,28 +587,60 @@ class KartuStatistik extends StatelessWidget {
 }
 
 class BannerPeringatan extends StatelessWidget {
-  const BannerPeringatan(this.teks, {super.key, this.bahaya = false});
+  const BannerPeringatan(
+    this.teks, {
+    super.key,
+    this.bahaya = false,
+    this.aksiLabel,
+    this.onAksi,
+  });
   final String teks;
   final bool bahaya;
+  final String? aksiLabel;
+  final VoidCallback? onAksi;
   @override
   Widget build(BuildContext context) => KartuInfo(
     warna: bahaya ? AppColors.bahayaLembut : AppColors.aksenLembut,
-    child: Row(
+    child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          Icons.info_outline,
-          color: bahaya ? AppColors.bahaya : AppColors.aksenTeks,
-        ),
-        const SizedBox(width: AppSpace.s8),
-        Expanded(
-          child: Text(
-            teks,
-            style: AppText.kecil.copyWith(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              bahaya ? Icons.warning_amber_rounded : Icons.info_outline,
               color: bahaya ? AppColors.bahaya : AppColors.aksenTeks,
             ),
-          ),
+            const SizedBox(width: AppSpace.s8),
+            Expanded(
+              child: Text(
+                teks,
+                style: AppText.kecil.copyWith(
+                  color: bahaya ? AppColors.bahaya : AppColors.aksenTeks,
+                ),
+              ),
+            ),
+          ],
         ),
+        if (aksiLabel != null && onAksi != null) ...[
+          const SizedBox(height: AppSpace.s8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              onPressed: onAksi,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: bahaya ? AppColors.bahaya : AppColors.aksenTeks,
+                side: BorderSide(
+                  color: bahaya ? AppColors.bahaya : AppColors.garisKuat,
+                ),
+                minimumSize: const Size(0, AppUkuran.targetSentuh),
+                textStyle: AppText.kecilTebal,
+              ),
+              icon: const Icon(Icons.settings_outlined, size: AppUkuran.ikonKecil),
+              label: Text(aksiLabel!),
+            ),
+          ),
+        ],
       ],
     ),
   );

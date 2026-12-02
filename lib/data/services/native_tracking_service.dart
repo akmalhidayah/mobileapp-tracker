@@ -292,6 +292,8 @@ class NativeTrackingService implements TrackingService {
       otomatis: data['otomatis'] == true,
       perluDicek: data['perluDicek'] == true,
       selesaiTerkonfirmasi: data['selesaiTerkonfirmasi'] != false,
+      opsiPengembangAktif: data['opsiPengembangAktif'] == true,
+      lokasiPalsu: data['lokasiPalsu'] == true,
     );
   }
 

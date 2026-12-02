@@ -120,6 +120,17 @@ class LayarBeranda extends StatelessWidget {
               sekunder: true,
               onTap: () => buka(context, NamaRute.kesiapan),
             ),
+          if (s.opsiPengembangAktif) ...[
+            const SizedBox(height: AppSpace.s12),
+            BannerPeringatan(
+              'Fitur Opsi Pengembang sedang aktif di HP ini. Matikan Opsi Pengembang sebelum memulai sesi kerja.',
+              bahaya: true,
+              aksiLabel: s.kesiapanAsli ? 'Buka Opsi Pengembang' : null,
+              onAksi: s.kesiapanAsli
+                  ? () => s.bukaPengaturanOpsiPengembang()
+                  : null,
+            ),
+          ],
         ] else
           const BannerPeringatan(
             'Pelacakan lokasi operasional hanya tersedia pada aplikasi Android. Akun dan penugasan nomor lambung Anda tetap aktif.',

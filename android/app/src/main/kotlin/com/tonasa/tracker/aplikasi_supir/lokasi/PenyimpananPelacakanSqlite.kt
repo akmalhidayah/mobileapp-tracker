@@ -546,6 +546,8 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
         sedangDicas: Boolean,
         sedangKirim: Boolean,
         gagalKirim: Boolean,
+        opsiPengembangAktif: Boolean = false,
+        lokasiPalsu: Boolean = false,
     ): Map<String, Any?> {
         val origin = PenyimpananTokenAman.normalisasiOrigin(apiOrigin)
         if (pengemudiId == null || pengemudiId <= 0 || origin.isEmpty()) {
@@ -567,6 +569,8 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
                 sedangDicas = sedangDicas,
                 sedangKirim = sedangKirim,
                 gagalKirim = gagalKirim,
+                opsiPengembangAktif = opsiPengembangAktif,
+                lokasiPalsu = false,
             )
         }
         val terkiniMap = sesiTerkini?.let { sesi ->
@@ -580,6 +584,8 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
                 sedangDicas = sedangDicas,
                 sedangKirim = sedangKirim,
                 gagalKirim = gagalKirim,
+                opsiPengembangAktif = opsiPengembangAktif,
+                lokasiPalsu = sesi.aktif && lokasiPalsu,
             )
         }
         return mapOf(
@@ -600,6 +606,8 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
         sedangDicas: Boolean,
         sedangKirim: Boolean,
         gagalKirim: Boolean,
+        opsiPengembangAktif: Boolean,
+        lokasiPalsu: Boolean,
     ): Map<String, Any?> {
         val waktuAkhir = if (sesi.aktif) maxOf(sekarangMs, sesi.mulaiMs) else (sesi.selesaiMs ?: sekarangMs)
         val durasiDetik = maxOf(0L, (waktuAkhir - sesi.mulaiMs) / 1000L)
@@ -633,6 +641,8 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
             "otomatis" to sesi.otomatis,
             "perluDicek" to sesi.perluDicek,
             "selesaiTerkonfirmasi" to selesaiTerkonfirmasi,
+            "opsiPengembangAktif" to opsiPengembangAktif,
+            "lokasiPalsu" to lokasiPalsu,
         )
     }
 

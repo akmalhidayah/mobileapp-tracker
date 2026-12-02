@@ -659,4 +659,113 @@ void main() {
     expect(await state2.keluar(), isTrue);
     expect(state2.sudahMasuk, isFalse);
   });
+
+  test('deteksi Opsi Pengembang dan lokasi palsu dari kanal Android', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    var opsiPengembang = true;
+    var bukaPengaturanDipanggil = 0;
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(kanalPerangkat, (call) async {
+          if (call.method == 'aturKesiapan') {
+            final arg = call.arguments as Map<Object?, Object?>;
+            if (arg['jenis'] == 'opsiPengembang') {
+              bukaPengaturanDipanggil += 1;
+              opsiPengembang = false;
+            }
+          }
+          return {
+            for (final p in PengaturanHp.values) p.name: true,
+            'opsiPengembang': opsiPengembang,
+          };
+        });
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(kanalPelacakan, (call) async {
+          if (call.method == 'ambilStatus') {
+            return {
+              'pengemudiId': 11,
+              'apiOrigin': 'https://tracker.dept-pmms.com',
+              'terkini': {
+                'sessionId': 'shf_mock_1',
+                'pengemudiId': 11,
+                'nomorTruk': 'DT-31',
+                'aktif': true,
+                'waktuMs': 1764118800000,
+                'durasiDetik': 45,
+                'posisi': null,
+                'jejak': const <Object?>[],
+                'status': 'kosong',
+                'ritase': 0,
+                'belumTerkirim': 0,
+                'titikTerkirim': 0,
+                'gpsAktif': true,
+                'izinLokasi': true,
+                'baterai': 88,
+                'sedangDicas': false,
+                'sedangKirim': false,
+                'gagalKirim': false,
+                'pengingat12Jam': false,
+                'otomatis': false,
+                'perluDicek': true,
+                'selesaiTerkonfirmasi': true,
+                'opsiPengembangAktif': opsiPengembang,
+                'lokasiPalsu': true,
+              },
+              'riwayat': const <Object?>[],
+            };
+          }
+          return null;
+        });
+
+    final api = AkunSopirApi(
+      alamat: Uri.parse('https://tracker.dept-pmms.com'),
+      instalasi: () async => 'instalasi-android',
+      penyimpanan: const FlutterSecureStorage(),
+      klien: MockClient((req) async {
+        if (req.url.path == '/api/v1/driver/login/') {
+          return http.Response(
+            jsonEncode({
+              'token': 't' * 43,
+              'pengemudi': {
+                'id': 11,
+                'nama': 'Akmal',
+                'nomor_hp': '081234567890',
+                'email': 'akmal@example.com',
+              },
+              'ekspeditur': {
+                'id': 1,
+                'nama': 'PT. Fajar Trans Sejahtera',
+                'nama_singkat': 'Fajar',
+              },
+              'truk': [
+                {'id': 31, 'nomor_lambung': 'DT-31', 'kapasitas_ton': '30'},
+              ],
+              'truk_terpilih_id': 31,
+              'versi_persetujuan': 1,
+              'sudah_setuju': true,
+            }),
+            200,
+          );
+        }
+        fail('Endpoint tak terduga: ${req.url.path}');
+      }),
+    );
+
+    final state = AppState(
+      layanan: NativeTrackingService(api: api, dengarkanAliran: false),
+      apiAkun: api,
+      layananPerangkat: const AndroidLayananPerangkat(),
+    );
+    addTearDown(state.dispose);
+
+    expect(await state.masuk(noHp: '081234567890', pin: '123456'), isTrue);
+    expect(state.opsiPengembangAktif, isTrue);
+    expect(state.sesi!.lokasiPalsu, isTrue);
+    expect(state.sesi!.lokasiTersedia, isFalse);
+
+    await state.bukaPengaturanOpsiPengembang();
+    expect(bukaPengaturanDipanggil, 1);
+    expect(state.opsiPengembangAktif, isFalse);
+  });
 }
