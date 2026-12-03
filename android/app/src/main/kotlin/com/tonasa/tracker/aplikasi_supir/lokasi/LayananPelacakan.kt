@@ -40,8 +40,10 @@ class LayananPelacakan : Service() {
     private lateinit var locationManager: LocationManager
     private var connectivityManager: ConnectivityManager? = null
     private var mesinGeofence: MesinGeofenceNative? = null
+    private var pemanduSuara: PemanduSuaraNative? = null
 
     private var listenerAktif = false
+    private var sesiSudahDisapaId: String? = null
     private var callbackJaringanAktif = false
     private var intervalListenerMs = 0L
     private var waktuTitikTerakhirMs = 0L
@@ -126,6 +128,10 @@ class LayananPelacakan : Service() {
                     judul = "Sesi berakhir otomatis (16 jam)",
                     isi = "Pelacakan ${sesi.nomorTruk} dihentikan otomatis untuk menjaga privasi di luar jam kerja.",
                 )
+                pemanduSuara?.ucapkan(
+                    teks = "Sesi kerja dihentikan otomatis karena mencapai batas enam belas jam.",
+                    topik = "batas_16_jam",
+                )
                 pancarkanStatusKeFlutter()
                 picuSinkronisasiSekarang()
                 handlerUtama.postDelayed(this, 5000L)
@@ -143,6 +149,10 @@ class LayananPelacakan : Service() {
                 kirimNotifikasi(
                     judul = "Pengingat sesi 12 jam",
                     isi = "Sesi ${sesi.nomorTruk} sudah berjalan 12 jam. Jangan lupa tekan Selesai sesi setelah parkir.",
+                )
+                pemanduSuara?.ucapkan(
+                    teks = "Sesi kerja sudah berjalan dua belas jam. Jangan lupa selesaikan sesi setelah parkir.",
+                    topik = "ingat_12_jam",
                 )
             }
 
@@ -162,6 +172,7 @@ class LayananPelacakan : Service() {
         penyimpanan = PenyimpananPelacakanSqlite.ambil(this)
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        pemanduSuara = PemanduSuaraNative(this)
         buatKanalNotifikasi()
         bacaBateraiAwal()
         pasangCallbackJaringan()
@@ -188,9 +199,15 @@ class LayananPelacakan : Service() {
                 }
                 // Hentikan perekaman lokasi langsung saat itu juga.
                 lokasiPalsuAktif = false
+                sesiSudahDisapaId = null
                 lepasListenerLokasi()
                 hapusNotifikasiArea()
                 hapusNotifikasiKeamanan()
+                pemanduSuara?.ucapkan(
+                    teks = "Sesi kerja selesai. Perekaman lokasi dihentikan.",
+                    topik = "selesai_sesi",
+                    darurat = true,
+                )
                 pancarkanStatusKeFlutter()
                 jedaBackoffDetik = 0
                 picuSinkronisasiSekarang()
@@ -223,6 +240,11 @@ class LayananPelacakan : Service() {
                         judul = "Sesi Dihentikan Paksa!",
                         isi = "Opsi Pengembang diaktifkan. Sesi kerja $nomorTrukExtra ditutup otomatis dan dilaporkan ke Admin.",
                         id = ID_NOTIFIKASI_KEAMANAN,
+                    )
+                    pemanduSuara?.ucapkan(
+                        teks = "Pelanggaran keamanan terdeteksi. Sesi kerja dihentikan.",
+                        topik = "keamanan",
+                        darurat = true,
                     )
                     jedaBackoffDetik = 0
                     pancarkanStatusKeFlutter()
@@ -258,6 +280,7 @@ class LayananPelacakan : Service() {
             ritaseAwal = sesi.ritase,
             perluDicekAwal = sesi.perluDicek,
             lokasiAwalArea = lokasiTerakhir?.let { it.lat to it.lon },
+            areaOperasiJson = sesi.areaOperasiJson,
         )
         gpsAktifTerakhir = PengelolaIzinPerangkat.gpsMenyala(this)
         izinLokasiTerakhir = PengelolaIzinPerangkat.izinLokasiDasar(this)
@@ -273,8 +296,18 @@ class LayananPelacakan : Service() {
             return START_STICKY
         }
         jadwalUploadBerikutnyaMs = System.currentTimeMillis() + sesi.uploadDetik * 1000L
+        if (sesiSudahDisapaId != sesi.sessionId) {
+            if (intent?.action == AKSI_MULAI && sesi.seqBerikutnya == 0) {
+                pemanduSuara?.ucapkan(
+                    teks = "Sesi kerja dimulai. Utamakan keselamatan berkendara.",
+                    topik = "mulai_sesi",
+                )
+            }
+            sesiSudahDisapaId = sesi.sessionId
+        }
 
         pasangListenerLokasi(sesi.rekamBergerakDetik * 1000L, rekamLokasiTerakhirSegera = sesi.seqBerikutnya == 0)
+        bacaBateraiAwal()
         handlerUtama.removeCallbacks(detakPerDetik)
         handlerUtama.post(detakPerDetik)
         pancarkanStatusKeFlutter()
@@ -292,6 +325,8 @@ class LayananPelacakan : Service() {
             unregisterReceiver(penerimaKondisiPerangkat)
         } catch (_: Exception) {
         }
+        pemanduSuara?.tutup()
+        pemanduSuara = null
         eksekutorIo.shutdown()
         super.onDestroy()
     }
@@ -493,7 +528,22 @@ class LayananPelacakan : Service() {
                 perluDicek = geofence.perluDicek,
                 pengingat12Jam = sesi.pengingat12Jam,
             )
-            geofence.perubahanArea?.let { perbaruiNotifikasiArea(it, sesi.nomorTruk) }
+            geofence.perubahanArea?.let { area ->
+                perbaruiNotifikasiArea(area, sesi.nomorTruk)
+                if (sesi.areaOperasiJson != null) when (area) {
+                    AreaGeofence.MUAT -> pemanduSuara?.ucapkan(
+                        teks = "Memasuki area pemuatan.",
+                        topik = "masuk_muat",
+                        jedaMinimumMs = 45_000L,
+                    )
+                    AreaGeofence.BONGKAR -> pemanduSuara?.ucapkan(
+                        teks = "Memasuki area pembongkaran.",
+                        topik = "masuk_bongkar",
+                        jedaMinimumMs = 45_000L,
+                    )
+                    AreaGeofence.DI_LUAR -> {}
+                }
+            }
             if (geofence.transisiPenting || tersimpan.seq == 0) {
                 picuSinkronisasiSekarang()
                 return
@@ -523,6 +573,7 @@ class LayananPelacakan : Service() {
         )
         penyimpanan.tandaiSelesai(sesi.sessionId, sekarang, otomatis = true)
         lokasiPalsuAktif = jenisKejadian == "mock_location"
+        sesiSudahDisapaId = null
         lepasListenerLokasi()
         hapusNotifikasiArea()
         perbaruiNotifikasiSinkronisasiAkhir(sesi.nomorTruk)
@@ -531,6 +582,11 @@ class LayananPelacakan : Service() {
             isi = isiNotif,
             kanal = KANAL_PERINGATAN,
             id = ID_NOTIFIKASI_KEAMANAN,
+        )
+        pemanduSuara?.ucapkan(
+            teks = "Pelanggaran keamanan terdeteksi. Sesi kerja dihentikan.",
+            topik = "keamanan",
+            darurat = true,
         )
         jedaBackoffDetik = 0
         pancarkanStatusKeFlutter()
@@ -569,7 +625,13 @@ class LayananPelacakan : Service() {
             gpsAktifTerakhir = gpsKini
             penyimpanan.tambahKejadian(sesi.sessionId, sekarang, if (gpsKini) "gps_on" else "gps_off")
             adaKejadianPenting = true
-            if (gpsKini && izinKini && !listenerAktif) {
+            if (!gpsKini) {
+                pemanduSuara?.ucapkan(
+                    teks = "Peringatan, sinyal GPS terputus.",
+                    topik = "gps_mati",
+                    jedaMinimumMs = 60_000L,
+                )
+            } else if (izinKini && !listenerAktif) {
                 pasangListenerLokasi(sesi.rekamBergerakDetik * 1000L, rekamLokasiTerakhirSegera = false)
             }
         }
@@ -579,6 +641,11 @@ class LayananPelacakan : Service() {
             if (!izinKini) {
                 lepasListenerLokasi()
                 penyimpanan.tambahKejadian(sesi.sessionId, sekarang, "permission_revoked")
+                pemanduSuara?.ucapkan(
+                    teks = "Peringatan, izin lokasi dicabut.",
+                    topik = "izin_lokasi",
+                    jedaMinimumMs = 60_000L,
+                )
                 adaKejadianPenting = true
             } else {
                 pasangListenerLokasi(sesi.rekamBergerakDetik * 1000L, rekamLokasiTerakhirSegera = false)
@@ -610,9 +677,14 @@ class LayananPelacakan : Service() {
 
         val kritis = bateraiPersen < 15 && !sedangDicas
         if (kritis && !bateraiRendahTercatat) {
-            bateraiRendahTercatat = true
             penyimpanan.ambilSesiAktif()?.let { sesi ->
+                bateraiRendahTercatat = true
                 penyimpanan.tambahKejadian(sesi.sessionId, System.currentTimeMillis(), "low_battery")
+                pemanduSuara?.ucapkan(
+                    teks = "Baterai perangkat hampir habis, segera sambungkan pengisi daya.",
+                    topik = "baterai_rendah",
+                    jedaMinimumMs = 180_000L,
+                )
                 if (picuKirim) picuSinkronisasiSekarang()
             }
         } else if (!kritis) {
@@ -663,7 +735,7 @@ class LayananPelacakan : Service() {
                                 rekamDiamBawaan = sesi.rekamDiamDetik,
                                 uploadBawaan = sesi.uploadDetik,
                             )
-                            val terakui = penyimpanan.konfirmasiAckPaket(
+                            val ack = penyimpanan.konfirmasiAckPaket(
                                 sessionId = sesi.sessionId,
                                 ackSeq = balasan.ackSeq,
                                 idKejadian = paketEvent.map { it.id },
@@ -674,8 +746,23 @@ class LayananPelacakan : Service() {
                                 rekamBergerakDetik = balasan.rekamBergerakDetik,
                                 rekamDiamDetik = balasan.rekamDiamDetik,
                                 uploadDetik = balasan.uploadDetik,
+                                areaOperasiJson = balasan.areaOperasiJson,
+                                pemuatanTerakhirMs = balasan.pemuatanTerakhirMs,
                             )
-                            if (paketTitik.isNotEmpty() && terakui == 0) {
+                            handlerUtama.post {
+                                if (penyimpanan.ambilSesiAktif()?.sessionId != sesi.sessionId) return@post
+                                balasan.areaOperasiJson?.let { mesinGeofence?.perbaruiAreaServer(it) }
+                                if (ack.pemuatanBaru) {
+                                    pemanduSuara?.ucapkan(
+                                        teks = "Pemuatan tercatat. Hati-hati menuju area pembongkaran.",
+                                    )
+                                }
+                                if (ack.ritaseBaru) {
+                                    val sebutan = PemanduSuaraNative.sebutanUrutan(balasan.ritase)
+                                    pemanduSuara?.ucapkan(teks = "Ritase $sebutan berhasil tercatat.")
+                                }
+                            }
+                            if (paketTitik.isNotEmpty() && ack.titikTerakui == 0) {
                                 sesiGagal = true
                                 break
                             }
@@ -749,6 +836,11 @@ class LayananPelacakan : Service() {
     }
 
     private fun hentikanDiriAman() {
+        if (pemanduSuara?.masihBerbicara() == true) {
+            handlerUtama.removeCallbacks(detakPerDetik)
+            handlerUtama.postDelayed(detakPerDetik, 1000L)
+            return
+        }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

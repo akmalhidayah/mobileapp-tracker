@@ -16,15 +16,25 @@ data class HasilGeofenceLokal(
 class MesinGeofenceNative(
     poligonMuatJson: String,
     poligonBongkarJson: String,
-    private val durasiMuatDetik: Int,
-    private val durasiBongkarDetik: Int,
+    durasiMuatDetik: Int,
+    durasiBongkarDetik: Int,
     statusAwal: String = "kosong",
     ritaseAwal: Int = 0,
     perluDicekAwal: Boolean = false,
     lokasiAwalArea: Pair<Double, Double>? = null,
+    areaOperasiJson: String? = null,
 ) {
-    private val poligonMuat = uraiPoligon(poligonMuatJson)
-    private val poligonBongkar = uraiPoligon(poligonBongkarJson)
+    private data class Zona(
+        val jenis: AreaGeofence,
+        val poligon: List<Pair<Double, Double>>,
+        val durasiDetik: Long,
+    )
+
+    private var areaTerpasang = areaOperasiJson
+    private var zona = uraiAreaServer(areaOperasiJson) ?: listOf(
+        Zona(AreaGeofence.MUAT, uraiPoligon(poligonMuatJson), durasiMuatDetik.toLong()),
+        Zona(AreaGeofence.BONGKAR, uraiPoligon(poligonBongkarJson), durasiBongkarDetik.toLong()),
+    )
 
     var status: String = statusAwal
         private set
@@ -39,9 +49,42 @@ class MesinGeofenceNative(
     private var diLuar: Int = 0
     private var beradaDiDalamSebelumnya: Boolean = false
     private var areaNotifikasi = lokasiAwalArea?.let { (lat, lon) ->
-        jenisArea(dalamPoligon(lat, lon, poligonMuat), dalamPoligon(lat, lon, poligonBongkar))
+        zona.firstOrNull { dalamPoligon(lat, lon, it.poligon) }?.jenis
     } ?: AreaGeofence.DI_LUAR
     private var luarAreaSebelumnya = false
+
+    fun perbaruiAreaServer(json: String) {
+        if (json == areaTerpasang) return
+        val areaBaru = uraiAreaServer(json) ?: return
+        val berubah = zona != areaBaru
+        areaTerpasang = json
+        zona = areaBaru
+        if (berubah) {
+            diamSejakMs = null
+            valid = false
+        }
+    }
+
+    private fun uraiAreaServer(json: String?): List<Zona>? {
+        if (json == null) return null
+        return runCatching {
+            val daftar = JSONArray(json)
+            buildList {
+                for (i in 0 until daftar.length()) {
+                    val item = daftar.optJSONObject(i) ?: continue
+                    val jenis = when (item.optString("jenis")) {
+                        "muat" -> AreaGeofence.MUAT
+                        "bongkar" -> AreaGeofence.BONGKAR
+                        else -> continue
+                    }
+                    val bentuk = item.optJSONArray("poligon") ?: continue
+                    val titik = uraiPoligon(bentuk.toString())
+                    if (titik.size < 3 || titik.size != bentuk.length()) continue
+                    add(Zona(jenis, titik, item.optLong("durasi_minimum_detik", 4L).coerceAtLeast(0L)))
+                }
+            }.sortedBy { it.jenis }
+        }.getOrNull()
+    }
 
     fun proses(
         lat: Double,
@@ -59,6 +102,8 @@ class MesinGeofenceNative(
             }
             if ((waktuMs - sebelumnya) > 600_000L) {
                 perluDicek = true
+            }
+            if ((waktuMs - sebelumnya) > 180_000L) {
                 diamSejakMs = null
             }
         }
@@ -68,8 +113,10 @@ class MesinGeofenceNative(
             return HasilGeofenceLokal(status, ritase, perluDicek, false)
         }
 
-        val diMuat = dalamPoligon(lat, lon, poligonMuat)
-        val diBongkar = dalamPoligon(lat, lon, poligonBongkar)
+        val areaMuat = zona.firstOrNull { it.jenis == AreaGeofence.MUAT && dalamPoligon(lat, lon, it.poligon) }
+        val areaBongkar = zona.firstOrNull { it.jenis == AreaGeofence.BONGKAR && dalamPoligon(lat, lon, it.poligon) }
+        val diMuat = areaMuat != null
+        val diBongkar = areaBongkar != null
         val diDalamArea = diMuat || diBongkar
         val transisiArea = diDalamArea != beradaDiDalamSebelumnya
         beradaDiDalamSebelumnya = diDalamArea
@@ -109,10 +156,10 @@ class MesinGeofenceNative(
         }
 
         val sedangMuat = status == "muat"
-        val masihDiDalam = if (sedangMuat) diMuat else diBongkar
-        val durasiMinMs = (if (sedangMuat) durasiMuatDetik else durasiBongkarDetik) * 1000L
+        val areaAktif = if (sedangMuat) areaMuat else areaBongkar
 
-        if (masihDiDalam) {
+        if (areaAktif != null) {
+            val durasiMinMs = areaAktif.durasiDetik * 1000L
             diLuar = 0
             if (abs(kecepatan) <= 1.5) {
                 val awalDiam = diamSejakMs ?: waktuMs.also { diamSejakMs = it }
@@ -154,7 +201,7 @@ class MesinGeofenceNative(
 
     companion object {
         fun titikLayak(akurasi: Double, kecepatan: Double): Boolean =
-            akurasi in 0.0..30.0 && kecepatan.isFinite()
+            akurasi in 0.0..30.0 && abs(kecepatan) <= 45.0
 
         private fun jenisArea(diMuat: Boolean, diBongkar: Boolean): AreaGeofence = when {
             diMuat -> AreaGeofence.MUAT
@@ -169,7 +216,9 @@ class MesinGeofenceNative(
                     for (i in 0 until arr.length()) {
                         val pasangan = arr.optJSONArray(i) ?: continue
                         if (pasangan.length() >= 2) {
-                            add(pasangan.getDouble(0) to pasangan.getDouble(1))
+                            val lat = pasangan.getDouble(0)
+                            val lon = pasangan.getDouble(1)
+                            if (lat in -90.0..90.0 && lon in -180.0..180.0) add(lat to lon)
                         }
                     }
                 }

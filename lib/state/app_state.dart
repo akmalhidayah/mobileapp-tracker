@@ -420,8 +420,12 @@ class AppState extends ChangeNotifier {
     ];
   }
 
-  AreaKerja get areaMuat => DummyData.areaMuat;
-  AreaKerja get areaBongkar => DummyData.areaBongkar;
+  AreaKerja get areaMuat => _layanan is NativeTrackingService
+      ? _layanan.areaMuatAktif
+      : DummyData.areaMuat;
+  AreaKerja get areaBongkar => _layanan is NativeTrackingService
+      ? _layanan.areaBongkarAktif
+      : DummyData.areaBongkar;
   Rute get ruteHauling => DummyData.ruteHauling;
   Truk? get truk => _truk;
   Future<bool> pilihTruk(Truk truk) async {

@@ -365,6 +365,7 @@ class MainActivity : FlutterActivity() {
                     poligonBongkarJson = serialisasiPoligon(call.argument<List<List<Double>>>("poligonBongkar")),
                     durasiMuatDetik = call.argument<Int>("durasiMuatDetik") ?: 4,
                     durasiBongkarDetik = call.argument<Int>("durasiBongkarDetik") ?: 4,
+                    areaOperasiJson = call.argument<String>("areaOperasiJson"),
                 )
                 penyimpanan.mulaiSesiBaru(sesiBaru)
                 val intentLayanan = Intent(this, LayananPelacakan::class.java).apply {
@@ -394,12 +395,14 @@ class MainActivity : FlutterActivity() {
                     penyimpanan.tandaiSelesai(aktif.sessionId, System.currentTimeMillis(), otomatis = false)
                 }
                 val instans = LayananPelacakan.instansAktif
-                if (instans != null) {
-                    startService(
-                        Intent(this, LayananPelacakan::class.java).apply {
-                            action = LayananPelacakan.AKSI_SELESAI
-                        }
-                    )
+                if (instans != null || aktif != null) {
+                    runCatching {
+                        startService(
+                            Intent(this, LayananPelacakan::class.java).apply {
+                                action = LayananPelacakan.AKSI_SELESAI
+                            }
+                        )
+                    }
                 } else {
                     pastikanLayananBerjalanBilaPerlu()
                 }

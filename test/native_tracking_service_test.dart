@@ -768,4 +768,158 @@ void main() {
     expect(bukaPengaturanDipanggil, 1);
     expect(state.opsiPengembangAktif, isFalse);
   });
+
+  test('mulaiShift menyinkronkan poligon dan durasi Area Operasi dari server ke native', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    Map<String, Object?>? argMulai;
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          kanalPerangkat,
+          (_) async => {
+            for (final p in PengaturanHp.values) p.name: true,
+            'opsiPengembang': false,
+          },
+        );
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(kanalPelacakan, (call) async {
+          if (call.method == 'mulaiShift') {
+            argMulai = Map<String, Object?>.from(call.arguments as Map);
+            return {
+              'pengemudiId': 11,
+              'apiOrigin': 'https://tracker.dept-pmms.com',
+              'terkini': {
+                'sessionId': argMulai!['sessionId'],
+                'pengemudiId': 11,
+                'nomorTruk': 'DT-31',
+                'aktif': true,
+                'waktuMs': 1764118800000,
+                'durasiDetik': 5,
+                'posisi': null,
+                'jejak': const <Object?>[],
+                'status': 'kosong',
+                'ritase': 0,
+                'belumTerkirim': 0,
+                'titikTerkirim': 0,
+                'gpsAktif': true,
+                'izinLokasi': true,
+                'baterai': 95,
+                'sedangDicas': true,
+                'sedangKirim': false,
+                'gagalKirim': false,
+                'pengingat12Jam': false,
+                'otomatis': false,
+                'perluDicek': false,
+                'selesaiTerkonfirmasi': true,
+              },
+              'riwayat': const <Object?>[],
+            };
+          }
+          if (call.method == 'ambilStatus') {
+            return {'terkini': null, 'riwayat': const <Object?>[]};
+          }
+          return null;
+        });
+
+    final profil = {
+      'pengemudi': {'id': 11, 'nama': 'Akmal', 'nomor_hp': '081234567890'},
+      'ekspeditur': {
+        'id': 1,
+        'nama': 'PT. Fajar Trans Sejahtera',
+        'nama_singkat': 'Fajar',
+      },
+      'truk': [
+        {'id': 31, 'nomor_lambung': 'DT-31', 'kapasitas_ton': '30'},
+      ],
+      'truk_terpilih_id': 31,
+      'versi_persetujuan': 1,
+      'sudah_setuju': true,
+    };
+
+    final api = AkunSopirApi(
+      alamat: Uri.parse('https://tracker.dept-pmms.com'),
+      instalasi: () async => 'instalasi-area',
+      penyimpanan: const FlutterSecureStorage(),
+      klien: MockClient((req) async {
+        final path = req.url.path;
+        if (path == '/api/v1/driver/login/') {
+          return http.Response(jsonEncode({'token': 'x' * 43, ...profil}), 200);
+        }
+        if (path == '/api/v1/driver/session/') {
+          return http.Response(jsonEncode(profil), 200);
+        }
+        if (path == '/api/v1/driver/shifts/start/') {
+          return http.Response(
+            jsonEncode({
+              'session_id': 'shf_area_server',
+              'truck_id': 31,
+              'nomor_lambung': 'DT-31',
+              'mulai': '2026-12-03T02:00:00Z',
+              'config': {
+                'record_moving_s': 15,
+                'record_idle_s': 120,
+                'upload_s': 30,
+              },
+              'areas': [
+                {
+                  'jenis': 'muat',
+                  'nama': 'Crusher Server',
+                  'durasi_minimum_detik': 150,
+                  'poligon': [
+                    [-4.786, 119.618],
+                    [-4.786, 119.620],
+                    [-4.784, 119.619],
+                  ],
+                },
+                {
+                  'jenis': 'bongkar',
+                  'nama': 'Dermaga Server',
+                  'durasi_minimum_detik': 90,
+                  'poligon': [
+                    [-4.818, 119.481],
+                    [-4.818, 119.485],
+                    [-4.817, 119.483],
+                  ],
+                },
+                {
+                  'jenis': 'muat',
+                  'nama': 'Lokasi Muat Tambahan',
+                  'durasi_minimum_detik': 210,
+                  'poligon': [
+                    [-4.777, 119.611],
+                    [-4.777, 119.613],
+                    [-4.776, 119.612],
+                  ],
+                },
+              ],
+            }),
+            201,
+          );
+        }
+        fail('Endpoint tak terduga: $path');
+      }),
+    );
+
+    final state = AppState(
+      layanan: NativeTrackingService(api: api, dengarkanAliran: false),
+      apiAkun: api,
+      layananPerangkat: const AndroidLayananPerangkat(),
+    );
+    addTearDown(state.dispose);
+
+    expect(await state.masuk(noHp: '081234567890', pin: '123456'), isTrue);
+    expect(await state.mulaiSesi(), isTrue);
+    expect(argMulai!['durasiMuatDetik'], 150);
+    expect(argMulai!['durasiBongkarDetik'], 90);
+    expect((argMulai!['poligonMuat'] as List), hasLength(3));
+    expect((argMulai!['poligonBongkar'] as List), hasLength(3));
+    final areaNative =
+        jsonDecode(argMulai!['areaOperasiJson'] as String) as List;
+    expect(areaNative, hasLength(3));
+    expect(areaNative.last['durasi_minimum_detik'], 210);
+    expect(areaNative.last['poligon'], hasLength(3));
+    expect(state.areaMuat.nama, 'Crusher Server');
+    expect(state.areaBongkar.nama, 'Dermaga Server');
+  });
 }

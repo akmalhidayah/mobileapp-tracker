@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
@@ -34,8 +35,13 @@ class NativeTrackingService implements TrackingService {
   final AkunSopirApi api;
   final AreaKerja _areaMuat;
   final AreaKerja _areaBongkar;
+  AreaKerja? _areaMuatServer;
+  AreaKerja? _areaBongkarServer;
   final MethodChannel _kanalMetode;
   final EventChannel _kanalAliran;
+
+  AreaKerja get areaMuatAktif => _areaMuatServer ?? _areaMuat;
+  AreaKerja get areaBongkarAktif => _areaBongkarServer ?? _areaBongkar;
 
   final _pengendali = StreamController<SnapshotSesi>.broadcast(sync: true);
   StreamSubscription<Object?>? _langganan;
@@ -148,7 +154,17 @@ class NativeTrackingService implements TrackingService {
 
     _pengemudiIdAktif = pengemudiId;
     final info = await api.mulaiShift(trukId: trukId);
+    final areaOperasi = info.areaOperasi;
+    _areaMuatServer = areaOperasi
+        ?.where((area) => area.jenis == JenisArea.muat)
+        .firstOrNull;
+    _areaBongkarServer = areaOperasi
+        ?.where((area) => area.jenis == JenisArea.bongkar)
+        .firstOrNull;
     if (_dibuang) return;
+
+    final muatAktif = areaMuatAktif;
+    final bongkarAktif = areaBongkarAktif;
 
     try {
       final hasil = await _kanalMetode.invokeMethod<Object?>('mulaiShift', {
@@ -163,13 +179,26 @@ class NativeTrackingService implements TrackingService {
         'rekamDiamDetik': info.konfigurasi.rekamDiamDetik,
         'uploadDetik': info.konfigurasi.uploadDetik,
         'poligonMuat': [
-          for (final p in _areaMuat.poligon) [p.latitude, p.longitude],
+          for (final p in muatAktif.poligon) [p.latitude, p.longitude],
         ],
         'poligonBongkar': [
-          for (final p in _areaBongkar.poligon) [p.latitude, p.longitude],
+          for (final p in bongkarAktif.poligon) [p.latitude, p.longitude],
         ],
-        'durasiMuatDetik': _areaMuat.durasiMinimum.inSeconds,
-        'durasiBongkarDetik': _areaBongkar.durasiMinimum.inSeconds,
+        'durasiMuatDetik': muatAktif.durasiMinimum.inSeconds,
+        'durasiBongkarDetik': bongkarAktif.durasiMinimum.inSeconds,
+        if (areaOperasi != null)
+          'areaOperasiJson': jsonEncode([
+            for (final area in areaOperasi)
+              {
+                'jenis': area.jenis.name,
+                'nama': area.nama,
+                'poligon': [
+                  for (final titik in area.poligon)
+                    [titik.latitude, titik.longitude],
+                ],
+                'durasi_minimum_detik': area.durasiMinimum.inSeconds,
+              },
+          ]),
       });
       _terimaPayload(hasil);
     } on PlatformException catch (error) {

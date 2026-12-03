@@ -17,6 +17,8 @@ data class BalasanTracksServer(
     val rekamBergerakDetik: Int,
     val rekamDiamDetik: Int,
     val uploadDetik: Int,
+    val areaOperasiJson: String?,
+    val pemuatanTerakhirMs: Long?
 )
 
 object PengirimTelemetriHttp {
@@ -91,6 +93,8 @@ object PengirimTelemetriHttp {
             rekamBergerakDetik = maxOf(5, cfg?.optInt("record_moving_s", rekamBergerakBawaan) ?: rekamBergerakBawaan),
             rekamDiamDetik = maxOf(15, cfg?.optInt("record_idle_s", rekamDiamBawaan) ?: rekamDiamBawaan),
             uploadDetik = maxOf(5, cfg?.optInt("upload_s", uploadBawaan) ?: uploadBawaan),
+            areaOperasiJson = json.optJSONArray("areas")?.toString(),
+            pemuatanTerakhirMs = json.optLong("pemuatan_terakhir_ms", 0L).takeIf { it > 0 },
         )
     }
 

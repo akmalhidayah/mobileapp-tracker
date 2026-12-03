@@ -31,6 +31,13 @@ data class DataSesiLokal(
     val poligonBongkarJson: String,
     val durasiMuatDetik: Int,
     val durasiBongkarDetik: Int,
+    val areaOperasiJson: String? = null,
+)
+
+data class HasilAckPaket(
+    val titikTerakui: Int,
+    val pemuatanBaru: Boolean,
+    val ritaseBaru: Boolean,
 )
 
 data class DataTitikLokal(
@@ -89,7 +96,10 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
                 poligon_muat_json TEXT NOT NULL DEFAULT '[]',
                 poligon_bongkar_json TEXT NOT NULL DEFAULT '[]',
                 durasi_muat_s INTEGER NOT NULL DEFAULT 4,
-                durasi_bongkar_s INTEGER NOT NULL DEFAULT 4
+                durasi_bongkar_s INTEGER NOT NULL DEFAULT 4,
+                area_operasi_json TEXT,
+                pemuatan_server_ms INTEGER NOT NULL DEFAULT 0,
+                ritase_server INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
@@ -143,6 +153,11 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
                 "CREATE INDEX IF NOT EXISTS idx_sesi_akun_origin ON sesi_pelacakan(pengemudi_id, api_origin, mulai_ms)"
             )
         }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE sesi_pelacakan ADD COLUMN area_operasi_json TEXT")
+            db.execSQL("ALTER TABLE sesi_pelacakan ADD COLUMN pemuatan_server_ms INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE sesi_pelacakan ADD COLUMN ritase_server INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     @Synchronized
@@ -189,6 +204,7 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
                 put("poligon_bongkar_json", sesi.poligonBongkarJson)
                 put("durasi_muat_s", sesi.durasiMuatDetik)
                 put("durasi_bongkar_s", sesi.durasiBongkarDetik)
+                put("area_operasi_json", sesi.areaOperasiJson)
             }
             db.insertWithOnConflict("sesi_pelacakan", null, nilai, SQLiteDatabase.CONFLICT_IGNORE)
             db.setTransactionSuccessful()
@@ -456,7 +472,9 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
         rekamBergerakDetik: Int,
         rekamDiamDetik: Int,
         uploadDetik: Int,
-    ): Int {
+        areaOperasiJson: String?,
+        pemuatanTerakhirMs: Long?,
+    ): HasilAckPaket {
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -496,10 +514,23 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
                 put("rekam_bergerak_s", rekamBergerakDetik)
                 put("rekam_diam_s", rekamDiamDetik)
                 put("upload_s", uploadDetik)
+                if (areaOperasiJson != null) put("area_operasi_json", areaOperasiJson)
             }
             db.update("sesi_pelacakan", updateSesi, "session_id = ?", arrayOf(sessionId))
+            val pemuatanBaru = pemuatanTerakhirMs != null && db.update(
+                "sesi_pelacakan",
+                ContentValues().apply { put("pemuatan_server_ms", pemuatanTerakhirMs) },
+                "session_id = ? AND pemuatan_server_ms < ?",
+                arrayOf(sessionId, pemuatanTerakhirMs.toString()),
+            ) > 0
+            val ritaseBaru = db.update(
+                "sesi_pelacakan",
+                ContentValues().apply { put("ritase_server", ritaseServer) },
+                "session_id = ? AND ritase_server < ?",
+                arrayOf(sessionId, ritaseServer.toString()),
+            ) > 0
             db.setTransactionSuccessful()
-            return terakui
+            return HasilAckPaket(terakui, pemuatanBaru, ritaseBaru)
         } finally {
             db.endTransaction()
         }
@@ -728,6 +759,7 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
             poligonBongkarJson = c.getString(c.getColumnIndexOrThrow("poligon_bongkar_json")),
             durasiMuatDetik = c.getInt(c.getColumnIndexOrThrow("durasi_muat_s")),
             durasiBongkarDetik = c.getInt(c.getColumnIndexOrThrow("durasi_bongkar_s")),
+            areaOperasiJson = c.getString(c.getColumnIndexOrThrow("area_operasi_json")),
         )
     }
 
@@ -747,7 +779,7 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
 
     companion object {
         private const val NAMA_DB = "tracker_pelacakan.db"
-        private const val VERSI_DB = 2
+        private const val VERSI_DB = 3
         const val MAKS_TITIK_PER_PAKET = 500
         private const val BATAS_RETENSI_7_HARI_MS = 7L * 24L * 60L * 60L * 1000L
 

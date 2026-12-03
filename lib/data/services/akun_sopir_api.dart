@@ -4,9 +4,11 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../models/area_kerja.dart';
 import '../models/supir.dart';
 import '../models/truk.dart';
 import '../models/vendor.dart';
@@ -24,6 +26,7 @@ typedef InfoMulaiShift = ({
   int trukId,
   DateTime mulai,
   KonfigurasiTelemetri konfigurasi,
+  List<AreaKerja>? areaOperasi,
 });
 
 typedef HasilKirimTitik = ({
@@ -380,7 +383,49 @@ class AkunSopirApi {
       trukId: data['truck_id'] as int,
       mulai: DateTime.parse(data['mulai'] as String),
       konfigurasi: _bacaKonfigurasi(data['config']),
+      areaOperasi: _bacaAreaServer(data['areas']),
     );
+  }
+
+  static List<AreaKerja>? _bacaAreaServer(Object? mentah) {
+    if (mentah is! List) return null;
+    final area = <AreaKerja>[];
+    for (final item in mentah) {
+      if (item is! Map) continue;
+      final jenis = switch (item['jenis']) {
+        'muat' => JenisArea.muat,
+        'bongkar' => JenisArea.bongkar,
+        _ => null,
+      };
+      final poligonMentah = item['poligon'];
+      if (jenis == null || poligonMentah is! List) continue;
+      final titik = <LatLng>[];
+      for (final p in poligonMentah) {
+        if (p is List && p.length >= 2 && p[0] is num && p[1] is num) {
+          final lat = (p[0] as num).toDouble();
+          final lon = (p[1] as num).toDouble();
+          if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+            titik.add(LatLng(lat, lon));
+          }
+        }
+      }
+      if (titik.length < 3 || titik.length != poligonMentah.length) continue;
+      final nama = item['nama'];
+      final durasi = item['durasi_minimum_detik'];
+      area.add(
+        AreaKerja(
+          nama: nama is String && nama.isNotEmpty
+              ? nama
+              : (jenis == JenisArea.muat ? 'Area Muat' : 'Area Bongkar'),
+          jenis: jenis,
+          poligon: List.unmodifiable(titik),
+          durasiMinimum: Duration(
+            seconds: durasi is int && durasi >= 0 ? durasi : 4,
+          ),
+        ),
+      );
+    }
+    return List.unmodifiable(area);
   }
 
   Future<void> selesaiShift({
