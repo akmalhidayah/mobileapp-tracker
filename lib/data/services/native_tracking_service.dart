@@ -35,13 +35,24 @@ class NativeTrackingService implements TrackingService {
   final AkunSopirApi api;
   final AreaKerja _areaMuat;
   final AreaKerja _areaBongkar;
-  AreaKerja? _areaMuatServer;
-  AreaKerja? _areaBongkarServer;
+  List<AreaKerja>? _areaOperasiServer;
+  String? _areaOperasiJsonNative;
   final MethodChannel _kanalMetode;
   final EventChannel _kanalAliran;
 
-  AreaKerja get areaMuatAktif => _areaMuatServer ?? _areaMuat;
-  AreaKerja get areaBongkarAktif => _areaBongkarServer ?? _areaBongkar;
+  List<AreaKerja> get areaOperasiAktif =>
+      _areaOperasiServer ?? [_areaMuat, _areaBongkar];
+
+  AreaKerja get areaMuatAktif =>
+      areaOperasiAktif
+          .where((area) => area.jenis == JenisArea.muat)
+          .firstOrNull ??
+      _areaMuat;
+  AreaKerja get areaBongkarAktif =>
+      areaOperasiAktif
+          .where((area) => area.jenis == JenisArea.bongkar)
+          .firstOrNull ??
+      _areaBongkar;
 
   final _pengendali = StreamController<SnapshotSesi>.broadcast(sync: true);
   StreamSubscription<Object?>? _langganan;
@@ -72,6 +83,8 @@ class NativeTrackingService implements TrackingService {
       return;
     }
     _pengemudiIdAktif = pengemudiId;
+    _areaOperasiServer = null;
+    _areaOperasiJsonNative = null;
     _terkini = null;
     _riwayat = const [];
     await muatStatusAwal();
@@ -80,6 +93,8 @@ class NativeTrackingService implements TrackingService {
   Future<void> bersihkanKonteksAkun({bool hapusToken = false}) async {
     final idLama = _pengemudiIdAktif;
     _pengemudiIdAktif = null;
+    _areaOperasiServer = null;
+    _areaOperasiJsonNative = null;
     _terkini = null;
     _riwayat = const [];
     if (_dibuang) return;
@@ -154,14 +169,10 @@ class NativeTrackingService implements TrackingService {
 
     _pengemudiIdAktif = pengemudiId;
     final info = await api.mulaiShift(trukId: trukId);
-    final areaOperasi = info.areaOperasi;
-    _areaMuatServer = areaOperasi
-        ?.where((area) => area.jenis == JenisArea.muat)
-        .firstOrNull;
-    _areaBongkarServer = areaOperasi
-        ?.where((area) => area.jenis == JenisArea.bongkar)
-        .firstOrNull;
     if (_dibuang) return;
+    final areaOperasi = info.areaOperasi;
+    _areaOperasiServer = areaOperasi;
+    _areaOperasiJsonNative = null;
 
     final muatAktif = areaMuatAktif;
     final bongkarAktif = areaBongkarAktif;
@@ -266,6 +277,23 @@ class NativeTrackingService implements TrackingService {
 
     final terkiniMentah = mentah['terkini'];
     final riwayatMentah = mentah['riwayat'];
+    final areaOperasiJson = mentah['areaOperasiJson'];
+    if (areaOperasiJson is String &&
+        areaOperasiJson != _areaOperasiJsonNative) {
+      try {
+        final area = AkunSopirApi.bacaAreaOperasi(jsonDecode(areaOperasiJson));
+        if (area != null) {
+          _areaOperasiServer = area;
+          _areaOperasiJsonNative = areaOperasiJson;
+        }
+      } on FormatException {
+        // Pertahankan konfigurasi terakhir bila data tersimpan tidak valid.
+      }
+    } else if (mentah.containsKey('areaOperasiJson') &&
+        areaOperasiJson == null) {
+      _areaOperasiServer = null;
+      _areaOperasiJsonNative = null;
+    }
 
     _terkini = terkiniMentah is Map && _milikAkunAktif(terkiniMentah)
         ? _uraiSnapshot(terkiniMentah)

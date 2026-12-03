@@ -623,6 +623,7 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
             "pengemudiId" to pengemudiId,
             "apiOrigin" to origin,
             "terkini" to terkiniMap,
+            "areaOperasiJson" to sesiTerkini?.areaOperasiJson,
             "riwayat" to daftarRiwayat,
         )
     }

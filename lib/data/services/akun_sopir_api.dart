@@ -383,11 +383,11 @@ class AkunSopirApi {
       trukId: data['truck_id'] as int,
       mulai: DateTime.parse(data['mulai'] as String),
       konfigurasi: _bacaKonfigurasi(data['config']),
-      areaOperasi: _bacaAreaServer(data['areas']),
+      areaOperasi: bacaAreaOperasi(data['areas']),
     );
   }
 
-  static List<AreaKerja>? _bacaAreaServer(Object? mentah) {
+  static List<AreaKerja>? bacaAreaOperasi(Object? mentah) {
     if (mentah is! List) return null;
     final area = <AreaKerja>[];
     for (final item in mentah) {

@@ -772,6 +772,8 @@ void main() {
   test('mulaiShift menyinkronkan poligon dan durasi Area Operasi dari server ke native', () async {
     FlutterSecureStorage.setMockInitialValues({});
     Map<String, Object?>? argMulai;
+    Map<String, Object?>? sesiTersimpan;
+    String? areaOperasiJson;
 
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -786,38 +788,45 @@ void main() {
         .setMockMethodCallHandler(kanalPelacakan, (call) async {
           if (call.method == 'mulaiShift') {
             argMulai = Map<String, Object?>.from(call.arguments as Map);
+            sesiTersimpan = {
+              'sessionId': argMulai!['sessionId'],
+              'pengemudiId': 11,
+              'nomorTruk': 'DT-31',
+              'aktif': true,
+              'waktuMs': 1764118800000,
+              'durasiDetik': 5,
+              'posisi': null,
+              'jejak': const <Object?>[],
+              'status': 'kosong',
+              'ritase': 0,
+              'belumTerkirim': 0,
+              'titikTerkirim': 0,
+              'gpsAktif': true,
+              'izinLokasi': true,
+              'baterai': 95,
+              'sedangDicas': true,
+              'sedangKirim': false,
+              'gagalKirim': false,
+              'pengingat12Jam': false,
+              'otomatis': false,
+              'perluDicek': false,
+              'selesaiTerkonfirmasi': true,
+            };
             return {
               'pengemudiId': 11,
               'apiOrigin': 'https://tracker.dept-pmms.com',
-              'terkini': {
-                'sessionId': argMulai!['sessionId'],
-                'pengemudiId': 11,
-                'nomorTruk': 'DT-31',
-                'aktif': true,
-                'waktuMs': 1764118800000,
-                'durasiDetik': 5,
-                'posisi': null,
-                'jejak': const <Object?>[],
-                'status': 'kosong',
-                'ritase': 0,
-                'belumTerkirim': 0,
-                'titikTerkirim': 0,
-                'gpsAktif': true,
-                'izinLokasi': true,
-                'baterai': 95,
-                'sedangDicas': true,
-                'sedangKirim': false,
-                'gagalKirim': false,
-                'pengingat12Jam': false,
-                'otomatis': false,
-                'perluDicek': false,
-                'selesaiTerkonfirmasi': true,
-              },
+              'terkini': sesiTersimpan,
               'riwayat': const <Object?>[],
             };
           }
           if (call.method == 'ambilStatus') {
-            return {'terkini': null, 'riwayat': const <Object?>[]};
+            return {
+              'pengemudiId': 11,
+              'apiOrigin': 'https://tracker.dept-pmms.com',
+              'terkini': sesiTersimpan,
+              'areaOperasiJson': areaOperasiJson,
+              'riwayat': const <Object?>[],
+            };
           }
           return null;
         });
@@ -921,5 +930,20 @@ void main() {
     expect(areaNative.last['poligon'], hasLength(3));
     expect(state.areaMuat.nama, 'Crusher Server');
     expect(state.areaBongkar.nama, 'Dermaga Server');
+
+    areaOperasiJson = argMulai!['areaOperasiJson'] as String;
+    final layananPulih = NativeTrackingService(
+      api: api,
+      dengarkanAliran: false,
+    );
+    addTearDown(layananPulih.dispose);
+    await layananPulih.aturKonteksAkun(pengemudiId: 11);
+    expect(layananPulih.areaMuatAktif.nama, 'Crusher Server');
+    expect(layananPulih.areaBongkarAktif.nama, 'Dermaga Server');
+    expect(layananPulih.areaOperasiAktif, hasLength(3));
+
+    areaOperasiJson = '[]';
+    await layananPulih.muatStatusAwal();
+    expect(layananPulih.areaOperasiAktif, isEmpty);
   });
 }

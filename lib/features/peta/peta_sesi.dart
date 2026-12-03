@@ -9,6 +9,7 @@ import '../../core/theme/app_text.dart';
 import '../../core/theme/app_ukuran.dart';
 import '../../core/widgets/komponen.dart';
 import '../../data/dummy/dummy_data.dart';
+import '../../data/models/area_kerja.dart';
 import '../../data/models/snapshot_sesi.dart';
 import 'kontrol_peta.dart';
 
@@ -111,8 +112,7 @@ class PetaSesiState extends State<PetaSesi> {
       CameraFit.bounds(
         bounds: LatLngBounds.fromPoints([
           ...state.ruteHauling.garis,
-          ...state.areaMuat.poligon,
-          ...state.areaBongkar.poligon,
+          for (final area in state.areaOperasi) ...area.poligon,
         ]),
         padding: const EdgeInsets.fromLTRB(
           AppSpace.s32,
@@ -220,10 +220,14 @@ class PetaSesiState extends State<PetaSesi> {
                       ),
                     PolygonLayer(
                       polygons: [
-                        for (final (area, warna) in [
-                          (state.areaMuat, AppColors.sukses),
-                          (state.areaBongkar, AppColors.titikBongkar),
-                        ])
+                        for (final (area, warna) in state.areaOperasi.map(
+                          (area) => (
+                            area,
+                            area.jenis == JenisArea.muat
+                                ? AppColors.sukses
+                                : AppColors.titikBongkar,
+                          ),
+                        ))
                           Polygon(
                             points: area.poligon,
                             color: warna.withValues(alpha: .14),

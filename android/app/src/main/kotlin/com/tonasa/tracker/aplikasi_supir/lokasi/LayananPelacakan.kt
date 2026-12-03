@@ -131,6 +131,7 @@ class LayananPelacakan : Service() {
                 pemanduSuara?.ucapkan(
                     teks = "Sesi kerja dihentikan otomatis karena mencapai batas enam belas jam.",
                     topik = "batas_16_jam",
+                    darurat = true,
                 )
                 pancarkanStatusKeFlutter()
                 picuSinkronisasiSekarang()
@@ -174,7 +175,6 @@ class LayananPelacakan : Service() {
         connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         pemanduSuara = PemanduSuaraNative(this)
         buatKanalNotifikasi()
-        bacaBateraiAwal()
         pasangCallbackJaringan()
 
         val filter = IntentFilter().apply {
@@ -282,7 +282,6 @@ class LayananPelacakan : Service() {
             lokasiAwalArea = lokasiTerakhir?.let { it.lat to it.lon },
             areaOperasiJson = sesi.areaOperasiJson,
         )
-        gpsAktifTerakhir = PengelolaIzinPerangkat.gpsMenyala(this)
         izinLokasiTerakhir = PengelolaIzinPerangkat.izinLokasiDasar(this)
         opsiPengembangTerakhir = PengelolaIzinPerangkat.opsiPengembangAktif(this)
         lokasiPalsuAktif = false
@@ -297,6 +296,9 @@ class LayananPelacakan : Service() {
         }
         jadwalUploadBerikutnyaMs = System.currentTimeMillis() + sesi.uploadDetik * 1000L
         if (sesiSudahDisapaId != sesi.sessionId) {
+            // Pemeriksaan pertama juga harus mendeteksi GPS yang sudah mati saat layanan pulih.
+            gpsAktifTerakhir = true
+            bateraiRendahTercatat = false
             if (intent?.action == AKSI_MULAI && sesi.seqBerikutnya == 0) {
                 pemanduSuara?.ucapkan(
                     teks = "Sesi kerja dimulai. Utamakan keselamatan berkendara.",
@@ -306,8 +308,8 @@ class LayananPelacakan : Service() {
             sesiSudahDisapaId = sesi.sessionId
         }
 
-        pasangListenerLokasi(sesi.rekamBergerakDetik * 1000L, rekamLokasiTerakhirSegera = sesi.seqBerikutnya == 0)
         bacaBateraiAwal()
+        pasangListenerLokasi(sesi.rekamBergerakDetik * 1000L, rekamLokasiTerakhirSegera = sesi.seqBerikutnya == 0)
         handlerUtama.removeCallbacks(detakPerDetik)
         handlerUtama.post(detakPerDetik)
         pancarkanStatusKeFlutter()
@@ -754,7 +756,11 @@ class LayananPelacakan : Service() {
                                 balasan.areaOperasiJson?.let { mesinGeofence?.perbaruiAreaServer(it) }
                                 if (ack.pemuatanBaru) {
                                     pemanduSuara?.ucapkan(
-                                        teks = "Pemuatan tercatat. Hati-hati menuju area pembongkaran.",
+                                        teks = if (balasan.status == "bermuatan") {
+                                            "Pemuatan tercatat. Hati-hati menuju area pembongkaran."
+                                        } else {
+                                            "Pemuatan tercatat."
+                                        },
                                     )
                                 }
                                 if (ack.ritaseBaru) {

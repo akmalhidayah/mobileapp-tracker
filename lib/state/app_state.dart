@@ -426,6 +426,10 @@ class AppState extends ChangeNotifier {
   AreaKerja get areaBongkar => _layanan is NativeTrackingService
       ? _layanan.areaBongkarAktif
       : DummyData.areaBongkar;
+  List<AreaKerja> get areaOperasi => _layanan is NativeTrackingService
+      ? _layanan.areaOperasiAktif
+      : [DummyData.areaMuat, DummyData.areaBongkar];
+
   Rute get ruteHauling => DummyData.ruteHauling;
   Truk? get truk => _truk;
   Future<bool> pilihTruk(Truk truk) async {
