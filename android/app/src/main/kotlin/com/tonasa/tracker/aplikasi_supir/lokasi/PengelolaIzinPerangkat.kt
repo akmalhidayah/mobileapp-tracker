@@ -48,9 +48,7 @@ class PengelolaIzinPerangkat(private val context: Context) {
                 result.success(statusSemua())
             }
             "opsiPengembang" -> {
-                if (!bukaIntentAman(activity, Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))) {
-                    bukaIntentAman(activity, Intent(Settings.ACTION_SETTINGS))
-                }
+                bukaHalamanOpsiPengembang(activity, context)
                 result.success(statusSemua())
             }
             "konfirmasiMulaiOtomatis" -> {
@@ -340,6 +338,32 @@ class PengelolaIzinPerangkat(private val context: Context) {
 
         fun aplikasiDebuggable(context: Context): Boolean {
             return (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        }
+
+        fun wajibBlokirOpsiPengembang(context: Context): Boolean {
+            if (aplikasiDebuggable(context)) return false
+            return opsiPengembangAktif(context)
+        }
+
+        fun bukaHalamanOpsiPengembang(activity: Activity?, context: Context) {
+            val kandidat = listOf(
+                Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+                Intent(Settings.ACTION_SETTINGS),
+            )
+            for (intent in kandidat) {
+                val berhasil = try {
+                    if (activity != null) {
+                        activity.startActivity(intent)
+                    } else {
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        context.startActivity(intent)
+                    }
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+                if (berhasil) break
+            }
         }
 
         fun perangkatEmulator(): Boolean {

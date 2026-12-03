@@ -58,8 +58,11 @@ class LayarRingkasan extends StatelessWidget {
           const SizedBox(height: AppSpace.s24),
         ],
         if (r.otomatis)
-          const BannerPeringatan(
-            'Sesi dihentikan otomatis karena mencapai batas 16 jam.',
+          BannerPeringatan(
+            r.durasi >= const Duration(hours: 16)
+                ? 'Sesi dihentikan otomatis karena mencapai batas 16 jam.'
+                : 'Sesi dihentikan paksa karena terdeteksi Opsi Pengembang atau lokasi palsu pada perangkat, dan telah dilaporkan ke Admin.',
+            bahaya: r.durasi < const Duration(hours: 16),
           ),
         if (r.menungguSinkron)
           BannerPeringatan(

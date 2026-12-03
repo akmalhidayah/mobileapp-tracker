@@ -1,6 +1,18 @@
 package com.tonasa.tracker.aplikasi_supir
 
+import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.tonasa.tracker.aplikasi_supir.lokasi.DataSesiLokal
 import com.tonasa.tracker.aplikasi_supir.lokasi.LayananPelacakan
@@ -17,6 +29,8 @@ import org.json.JSONArray
 class MainActivity : FlutterActivity() {
     private lateinit var penyimpanan: PenyimpananPelacakanSqlite
     private lateinit var pengelolaIzin: PengelolaIzinPerangkat
+    private var layarKunciKeamanan: View? = null
+    private var dialogKeamanan: AlertDialog? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -64,6 +78,156 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        periksaGerbangOpsiPengembang()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        periksaGerbangOpsiPengembang()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            periksaGerbangOpsiPengembang()
+        }
+    }
+
+    override fun onDestroy() {
+        runCatching { dialogKeamanan?.dismiss() }
+        dialogKeamanan = null
+        layarKunciKeamanan = null
+        super.onDestroy()
+    }
+
+    private fun periksaGerbangOpsiPengembang() {
+        if (!::penyimpanan.isInitialized) {
+            penyimpanan = PenyimpananPelacakanSqlite.ambil(this)
+        }
+        val wajibKunci = PengelolaIzinPerangkat.wajibBlokirOpsiPengembang(this)
+        if (!wajibKunci) {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            runCatching { dialogKeamanan?.dismiss() }
+            dialogKeamanan = null
+            (layarKunciKeamanan?.parent as? ViewGroup)?.removeView(layarKunciKeamanan)
+            layarKunciKeamanan = null
+            return
+        }
+
+        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+
+        // Jika ada sesi shift yang sedang aktif, langsung tutup paksa dan laporkan ke server/Admin.
+        val sesiAktif = penyimpanan.ambilSesiAktif()
+        if (sesiAktif != null) {
+            val sekarang = System.currentTimeMillis()
+            penyimpanan.tambahKejadian(sesiAktif.sessionId, sekarang, "dev_options_on")
+            penyimpanan.perbaruiStatusLokal(
+                sessionId = sesiAktif.sessionId,
+                status = sesiAktif.statusPerjalanan,
+                ritase = sesiAktif.ritase,
+                perluDicek = true,
+                pengingat12Jam = sesiAktif.pengingat12Jam,
+            )
+            penyimpanan.tandaiSelesai(sesiAktif.sessionId, sekarang, otomatis = true)
+            runCatching {
+                startService(
+                    Intent(this, LayananPelacakan::class.java).apply {
+                        action = LayananPelacakan.AKSI_PELANGGARAN_KEAMANAN
+                        putExtra("jenis", "dev_options_on")
+                        putExtra("nomorTruk", sesiAktif.nomorTruk)
+                    }
+                )
+            }
+        }
+
+        pasangLayarKunciGelap()
+        tampilkanDialogKeamananNative()
+    }
+
+    private fun pasangLayarKunciGelap() {
+        val akar = findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (layarKunciKeamanan?.parent != null) return
+
+        val kepadatan = resources.displayMetrics.density
+        fun dp(nilai: Int): Int = (nilai * kepadatan).toInt()
+
+        val wadah = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#0F172A"))
+            setPadding(dp(32), dp(32), dp(32), dp(32))
+            isClickable = true
+            isFocusable = true
+            elevation = dp(24).toFloat()
+        }
+
+        val ikon = ImageView(this).apply {
+            setImageResource(android.R.drawable.ic_lock_idle_lock)
+            setColorFilter(Color.parseColor("#F59E0B"))
+            layoutParams = LinearLayout.LayoutParams(dp(56), dp(56)).apply {
+                bottomMargin = dp(16)
+            }
+        }
+
+        val judul = TextView(this).apply {
+            text = "Akses Aplikasi Dikunci"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+
+        val subjudul = TextView(this).apply {
+            text = "Nonaktifkan fitur Opsi Pengembang pada Pengaturan HP untuk menggunakan Tracker Clinker Tonasa."
+            setTextColor(Color.parseColor("#CBD5E1"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = dp(8)
+            }
+        }
+
+        wadah.addView(ikon)
+        wadah.addView(judul)
+        wadah.addView(subjudul)
+        akar.addView(
+            wadah,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+        )
+        layarKunciKeamanan = wadah
+    }
+
+    private fun tampilkanDialogKeamananNative() {
+        if (isFinishing || isDestroyed) return
+        if (dialogKeamanan?.isShowing == true) return
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Opsi Pengembang Aktif")
+            .setMessage(
+                "Demi keaslian lokasi operasional Tracker Clinker Tonasa, aplikasi tidak dapat digunakan selama fitur Opsi Pengembang (Developer Options) menyala.\n\nMatikan Opsi Pengembang sekarang untuk masuk ke aplikasi."
+            )
+            .setCancelable(false)
+            .setPositiveButton("Matikan Sekarang", null)
+            .setNegativeButton("Keluar", null)
+            .create()
+
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.show()
+
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
+            PengelolaIzinPerangkat.bukaHalamanOpsiPengembang(this, this)
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setOnClickListener {
+            finishAffinity()
+        }
+        dialogKeamanan = dialog
     }
 
     private fun pastikanLayananBerjalanBilaPerlu() {
@@ -160,6 +324,11 @@ class MainActivity : FlutterActivity() {
                     authToken.isBlank()
                 ) {
                     result.error("DATA_TIDAK_LENGKAP", "Identitas pengemudi, sesi, atau server belum lengkap.", null)
+                    return
+                }
+                if (PengelolaIzinPerangkat.wajibBlokirOpsiPengembang(this)) {
+                    periksaGerbangOpsiPengembang()
+                    result.error("OPSI_PENGEMBANG_AKTIF", "Matikan fitur Opsi Pengembang terlebih dahulu.", null)
                     return
                 }
                 if (!PengelolaIzinPerangkat.izinLokasiDasar(this) || !PengelolaIzinPerangkat.gpsMenyala(this)) {
