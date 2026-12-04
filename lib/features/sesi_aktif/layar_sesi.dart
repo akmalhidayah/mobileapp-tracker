@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +8,7 @@ import '../../app/nama_rute.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_space.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/widgets/ikon_cuaca_ilustrasi.dart';
 import '../../core/widgets/komponen.dart';
 import '../../core/widgets/visual_identitas.dart';
 import '../../core/theme/app_radius.dart';
@@ -13,10 +16,28 @@ import '../../core/theme/app_ukuran.dart';
 import '../../core/utils/format.dart';
 import '../../data/models/snapshot_sesi.dart';
 import '../../data/models/status_perjalanan.dart';
+import '../../data/services/akun_sopir_api.dart';
 import '../peta/peta_sesi.dart';
 
-class LayarSesi extends StatelessWidget {
+class LayarSesi extends StatefulWidget {
   const LayarSesi({super.key});
+
+  @override
+  State<LayarSesi> createState() => _LayarSesiState();
+}
+
+class _LayarSesiState extends State<LayarSesi> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final state = AppScope.baca(context);
+      if (state.cuacaRute == null) {
+        unawaited(state.segarkanCuacaRute());
+      }
+    });
+  }
   Future<void> _selesai(BuildContext context) async {
     final state = AppScope.baca(context);
     final ya = await showDialog<bool>(
@@ -167,7 +188,7 @@ class LayarSesi extends StatelessWidget {
         logo: true,
         aksi: kDebugMode ? tombolDebug(context) : null,
         children: [
-          HeaderSesi(snapshot: s),
+          HeaderSesi(snapshot: s, cuaca: state.cuacaRute),
           const SizedBox(height: AppSpace.s16),
           if (s.lokasiPalsu)
             BannerPeringatan(
@@ -320,117 +341,171 @@ class LayarSesi extends StatelessWidget {
 }
 
 class HeaderSesi extends StatelessWidget {
-  const HeaderSesi({super.key, required this.snapshot});
+  const HeaderSesi({super.key, required this.snapshot, this.cuaca});
   final SnapshotSesi snapshot;
+  final InfoCuacaRute? cuaca;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpace.s20,
-      vertical: AppSpace.s12,
-    ),
-    decoration: const BoxDecoration(
-      borderRadius: AppRadius.brKartuBesar,
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [AppColors.gelap, AppColors.headerLembut],
+  Widget build(BuildContext context) {
+    final titikCuaca = cuaca?.lokasiAnda;
+    final infoRingkas = titikCuaca == null
+        ? null
+        : '${titikCuaca.nama} · ${titikCuaca.suhuC}°C ${titikCuaca.kondisi}';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.s20,
+        vertical: AppSpace.s12,
       ),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                snapshot.nomorTruk,
-                style: AppText.nomorTruk.copyWith(
-                  color: AppColors.teksTerbalik,
+      decoration: const BoxDecoration(
+        borderRadius: AppRadius.brKartuBesar,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.gelap, AppColors.headerLembut],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  snapshot.nomorTruk,
+                  style: AppText.nomorTruk.copyWith(
+                    color: AppColors.teksTerbalik,
+                  ),
                 ),
               ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.s8,
-                vertical: AppSpace.s4,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.s8,
+                  vertical: AppSpace.s4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.permukaan.withValues(alpha: 0.1),
+                  borderRadius: AppRadius.brChip,
+                ),
+                child: Text(
+                  'SESI AKTIF',
+                  style: AppText.mikro.copyWith(color: AppColors.teksTerbalik),
+                ),
               ),
-              decoration: BoxDecoration(
-                color: AppColors.permukaan.withValues(alpha: 0.1),
-                borderRadius: AppRadius.brChip,
-              ),
-              child: Text(
-                'SESI AKTIF',
-                style: AppText.mikro.copyWith(color: AppColors.teksTerbalik),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.s8),
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'DURASI SESI',
-                    style: AppText.penanda.copyWith(
-                      color: AppColors.teksTerbalikSekunder,
+            ],
+          ),
+          const SizedBox(height: AppSpace.s8),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'DURASI SESI',
+                      style: AppText.penanda.copyWith(
+                        color: AppColors.teksTerbalikSekunder,
+                      ),
                     ),
+                    const SizedBox(height: AppSpace.s4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        formatDurasi(snapshot.durasi),
+                        style: AppText.angkaBesar.copyWith(
+                          color: AppColors.teksTerbalik,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpace.s8),
+              const IlustrasiTruk(
+                tinggi: AppUkuran.kotakPenanda,
+                lebar: AppUkuran.thumbnailSesi,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.s8),
+          Row(
+            children: [
+              Icon(
+                snapshot.lokasiTersedia
+                    ? Icons.my_location_rounded
+                    : Icons.location_off_outlined,
+                size: AppUkuran.ikonKecil,
+                color: snapshot.lokasiTersedia
+                    ? AppColors.suksesTerang
+                    : AppColors.teksTerbalikSekunder,
+              ),
+              const SizedBox(width: AppSpace.s8),
+              Expanded(
+                child: Text(
+                  snapshot.lokasiTersedia
+                      ? (AppScope.baca(context).kesiapanAsli
+                            ? 'Merekam lokasi GPS aktif'
+                            : 'Merekam lokasi simulasi')
+                      : 'Lokasi dijeda',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.kecil.copyWith(
+                    color: snapshot.lokasiTersedia
+                        ? AppColors.suksesTerang
+                        : AppColors.teksTerbalikSekunder,
                   ),
-                  const SizedBox(height: AppSpace.s4),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      formatDurasi(snapshot.durasi),
-                      style: AppText.angkaBesar.copyWith(
-                        color: AppColors.teksTerbalik,
+                ),
+              ),
+              if (titikCuaca != null && infoRingkas != null) ...[
+                const SizedBox(width: AppSpace.s8),
+                Tooltip(
+                  message: infoRingkas,
+                  child: Material(
+                    color: AppColors.transparan,
+                    child: InkWell(
+                      onTap: () => pesan(context, infoRingkas),
+                      borderRadius: AppRadius.brChip,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.permukaan.withValues(alpha: 0.11),
+                          borderRadius: AppRadius.brChip,
+                          border: Border.all(
+                            color: AppColors.permukaan.withValues(alpha: 0.18),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IkonCuacaIlustrasi(
+                              kategori: titikCuaca.kategori,
+                              siang: titikCuaca.siang,
+                              anginKmh: titikCuaca.anginKmh,
+                              ukuran: 22,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              '${titikCuaca.suhuC}°C',
+                              style: AppText.kecilTebal.copyWith(
+                                color: AppColors.teksTerbalik,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSpace.s8),
-            const IlustrasiTruk(
-              tinggi: AppUkuran.kotakPenanda,
-              lebar: AppUkuran.thumbnailSesi,
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.s8),
-        Row(
-          children: [
-            Icon(
-              snapshot.lokasiTersedia
-                  ? Icons.my_location_rounded
-                  : Icons.location_off_outlined,
-              size: AppUkuran.ikonKecil,
-              color: snapshot.lokasiTersedia
-                  ? AppColors.suksesTerang
-                  : AppColors.teksTerbalikSekunder,
-            ),
-            const SizedBox(width: AppSpace.s8),
-            Expanded(
-              child: Text(
-                snapshot.lokasiTersedia
-                    ? (AppScope.baca(context).kesiapanAsli
-                          ? 'Merekam lokasi GPS aktif'
-                          : 'Merekam lokasi simulasi')
-                    : 'Lokasi dijeda',
-                style: AppText.kecil.copyWith(
-                  color: snapshot.lokasiTersedia
-                      ? AppColors.suksesTerang
-                      : AppColors.teksTerbalikSekunder,
                 ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class PanelStatusPerjalanan extends StatelessWidget {

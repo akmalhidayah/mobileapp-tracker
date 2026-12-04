@@ -42,6 +42,7 @@ class AppState extends ChangeNotifier {
         _opsiPengembangPerangkat = s.opsiPengembangAktif;
       }
       _ikatSesiKeSupirAktif(s);
+      _periksaPembaruanCuacaSesi(s);
       _beriTahu();
     });
   }
@@ -57,6 +58,8 @@ class AppState extends ChangeNotifier {
   InfoPembaruanAplikasi? _pembaruanAplikasi;
   InfoCuacaRute? _cuacaRute;
   DateTime? _waktuMuatCuaca;
+  double? _latCuacaTerakhir;
+  double? _lonCuacaTerakhir;
   bool _sedangMuatCuaca = false;
   final _kesiapan = Map<PengaturanHp, bool>.of(DummyData.kesiapanAwal);
   Truk? _truk;
@@ -183,6 +186,31 @@ class AppState extends ChangeNotifier {
     ),
   );
 
+  void _periksaPembaruanCuacaSesi(SnapshotSesi s) {
+    if (_dibuang ||
+        _sedangMuatCuaca ||
+        loginDemo ||
+        !s.aktif ||
+        s.posisi == null ||
+        _api == null ||
+        _perangkat == null ||
+        !sudahMasuk) {
+      return;
+    }
+    final waktuTerakhir = _waktuMuatCuaca;
+    if (waktuTerakhir == null) return;
+    final selisih = DateTime.now().difference(waktuTerakhir);
+    final berpindahJauh =
+        _latCuacaTerakhir != null &&
+        _lonCuacaTerakhir != null &&
+        ((s.posisi!.lat - _latCuacaTerakhir!).abs() >= 0.03 ||
+            (s.posisi!.lon - _lonCuacaTerakhir!).abs() >= 0.03);
+    if (selisih >= const Duration(minutes: 10) ||
+        (berpindahJauh && selisih >= const Duration(minutes: 4))) {
+      unawaited(segarkanCuacaRute(paksa: true));
+    }
+  }
+
   Future<void> segarkanCuacaRute({bool paksa = false}) async {
     if (_dibuang || _sedangMuatCuaca) return;
     if (loginDemo) {
@@ -205,7 +233,10 @@ class AppState extends ChangeNotifier {
     _sedangMuatCuaca = true;
     _beriTahu();
     try {
-      final koordinat = await perangkat.lokasiCuaca();
+      final posSesi = _sesi?.aktif == true ? _sesi?.posisi : null;
+      final koordinat = posSesi != null
+          ? (lat: posSesi.lat, lon: posSesi.lon)
+          : await perangkat.lokasiCuaca();
       if (_dibuang) return;
       final hasil = await api.ambilCuacaRute(
         lat: koordinat?.lat,
@@ -215,6 +246,8 @@ class AppState extends ChangeNotifier {
       if (hasil != null) {
         _cuacaRute = hasil;
         _waktuMuatCuaca = DateTime.now();
+        _latCuacaTerakhir = koordinat?.lat;
+        _lonCuacaTerakhir = koordinat?.lon;
       }
     } finally {
       if (!_dibuang) {

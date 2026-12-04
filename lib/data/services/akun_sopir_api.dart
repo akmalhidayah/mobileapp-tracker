@@ -39,8 +39,8 @@ typedef HasilKirimTitik = ({
 
 // Naikkan bersama versi kebijakan Django saat teks persetujuan berubah.
 const versiPersetujuanSopir = 1;
-const versiAplikasiSaatIni = '1.0.9';
-const buildAplikasiSaatIni = 11;
+const versiAplikasiSaatIni = '1.0.10';
+const buildAplikasiSaatIni = 12;
 
 typedef InfoPembaruanAplikasi = ({
   String versi,
