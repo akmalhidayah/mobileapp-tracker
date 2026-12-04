@@ -37,8 +37,8 @@ const _informasi = [
     ringkas: 'Perjalanan & perhitungan ritase',
     rincian: 'Data digunakan untuk memantau perjalanan dan menghitung ritase.',
     catatan:
-        'Masa simpan mengikuti kebijakan perusahaan yang belum ditetapkan '
-        'untuk demo. Data demo dapat hilang saat aplikasi dimuat ulang.',
+        'Data perjalanan disimpan secara aman pada server operasional '
+        'perusahaan sesuai ketentuan perlindungan data kerja.',
   ),
   (
     ikon: Icons.lock_outline_rounded,
@@ -257,8 +257,10 @@ class _LayarPersetujuanState extends State<LayarPersetujuan> {
                           onTap: () => _bacaRincian(i),
                         ),
                       ),
-                    const SizedBox(height: AppSpace.s8),
-                    const IndikatorDemo(),
+                    if (AppScope.of(context).loginDemo) ...[
+                      const SizedBox(height: AppSpace.s8),
+                      const IndikatorDemo(),
+                    ],
                     if (!pilihanTetap) ...[
                       const SizedBox(height: AppSpace.s16),
                       _pilihanPersetujuan(),

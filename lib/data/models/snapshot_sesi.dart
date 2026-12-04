@@ -17,6 +17,7 @@ class SnapshotSesi {
     this.selesaiTerkonfirmasi = true,
     this.opsiPengembangAktif = false,
     this.lokasiPalsu = false,
+    this.kendalaAktif,
     required this.waktu,
     required this.durasi,
     required this.posisi,
@@ -36,7 +37,24 @@ class SnapshotSesi {
   final bool aktif, izinLokasi, sedangKirim, gagalKirim;
   final bool pengingat12Jam, otomatis, perluDicek, selesaiTerkonfirmasi;
   final bool opsiPengembangAktif, lokasiPalsu;
+  final String? kendalaAktif;
   int get totalRekaman => titikTerkirim + belumTerkirim;
+
+  static const Set<String> jenisKendalaDiizinkan = {
+    'issue_mechanical',
+    'issue_queue',
+    'issue_road',
+    'driver_rest',
+    'issue_resolved',
+  };
+
+  static String? labelKendala(String? kode) => switch (kode) {
+    'issue_mechanical' => 'Kendala ban / mesin',
+    'issue_queue' => 'Antrean muat / bongkar padat',
+    'issue_road' => 'Hambatan jalur / cuaca',
+    'driver_rest' => 'Sopir sedang istirahat',
+    _ => null,
+  };
   bool get lokasiTersedia => gpsAktif && izinLokasi && !lokasiPalsu;
   DateTime get mulai => waktu.subtract(durasi);
 

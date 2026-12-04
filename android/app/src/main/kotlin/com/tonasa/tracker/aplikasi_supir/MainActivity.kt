@@ -82,6 +82,11 @@ class MainActivity : FlutterActivity() {
                     pengelolaIzin.resetSimulasiAutostart()
                     result.success(pengelolaIzin.statusSemua())
                 }
+                "bukaUrlUnduhan" -> {
+                    val url = call.argument<String>("url") ?: ""
+                    val berhasil = PengelolaIzinPerangkat.bukaUrlUnduhanAman(this, this, url)
+                    result.success(berhasil)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -600,6 +605,40 @@ class MainActivity : FlutterActivity() {
                     instans.picuSinkronisasiSekarang()
                 } else {
                     pastikanLayananBerjalanBilaPerlu()
+                }
+                result.success(
+                    LayananPelacakan.bangunSnapshotTerbaru(
+                        context = this,
+                        penyimpanan = penyimpanan,
+                        pengemudiId = pid,
+                        apiOrigin = origin,
+                    )
+                )
+            }
+            "laporKendala" -> {
+                val jenis = call.argument<String>("jenis") ?: ""
+                if (jenis !in PenyimpananPelacakanSqlite.JENIS_KENDALA_DIIZINKAN) {
+                    result.error("JENIS_TIDAK_VALID", "Jenis kendala lapangan tidak dikenali.", null)
+                    return
+                }
+                val pid = call.argument<Int>("pengemudiId") ?: LayananPelacakan.pengemudiIdKonteksAktif
+                val origin = PenyimpananTokenAman.normalisasiOrigin(
+                    call.argument<String>("apiUrl") ?: LayananPelacakan.apiOriginKonteksAktif
+                )
+                val aktif = if (pid != null && origin.isNotEmpty()) {
+                    penyimpanan.ambilSesiAktifAkun(pid, origin)
+                } else {
+                    penyimpanan.ambilSesiAktif()
+                }
+                if (aktif != null && penyimpanan.catatKendalaLapangan(aktif.sessionId, System.currentTimeMillis(), jenis)) {
+                    runCatching {
+                        startService(
+                            Intent(this, LayananPelacakan::class.java).apply {
+                                action = LayananPelacakan.AKSI_LAPOR_KENDALA
+                                putExtra("jenis", jenis)
+                            }
+                        )
+                    }
                 }
                 result.success(
                     LayananPelacakan.bangunSnapshotTerbaru(

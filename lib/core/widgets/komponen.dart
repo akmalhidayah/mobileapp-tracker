@@ -54,7 +54,8 @@ class Layar extends StatelessWidget {
   final bool tampilkanIndikatorDemo;
   @override
   Widget build(BuildContext context) {
-    final supir = AppScope.of(context).supir;
+    final state = AppScope.of(context);
+    final supir = state.supir;
     final vendor = tampilkanVendor ? supir?.vendor.nama : null;
     final judul = this.judul;
     return Scaffold(
@@ -151,8 +152,10 @@ class Layar extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpace.layar),
           children: [
             ...children,
-            const SizedBox(height: AppSpace.s24),
-            if (tampilkanIndikatorDemo) const IndikatorDemo(),
+            if (tampilkanIndikatorDemo && state.loginDemo) ...[
+              const SizedBox(height: AppSpace.s24),
+              const IndikatorDemo(),
+            ],
           ],
         ),
       ),
@@ -163,11 +166,14 @@ class Layar extends StatelessWidget {
 class IndikatorDemo extends StatelessWidget {
   const IndikatorDemo({super.key});
   @override
-  Widget build(BuildContext context) => Text(
-    'Mode demo · data simulasi\nData dapat hilang saat refresh / restart.',
-    textAlign: TextAlign.center,
-    style: AppText.mikro,
-  );
+  Widget build(BuildContext context) {
+    if (!AppScope.of(context).loginDemo) return const SizedBox.shrink();
+    return Text(
+      'Mode demo · data simulasi\nData dapat hilang saat refresh / restart.',
+      textAlign: TextAlign.center,
+      style: AppText.mikro,
+    );
+  }
 }
 
 class Tombol extends StatelessWidget {

@@ -366,6 +366,28 @@ class PengelolaIzinPerangkat(private val context: Context) {
             }
         }
 
+        fun bukaUrlUnduhanAman(activity: Activity?, context: Context, urlMentah: String): Boolean {
+            val uri = runCatching { Uri.parse(urlMentah.trim()) }.getOrNull() ?: return false
+            val skema = uri.scheme?.lowercase() ?: return false
+            val skemaAman = skema == "https" || (skema == "http" && aplikasiDebuggable(context))
+            if (!skemaAman || uri.host.isNullOrBlank()) return false
+
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+            }
+            return try {
+                if (activity != null) {
+                    activity.startActivity(intent)
+                } else {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
         fun perangkatEmulator(): Boolean {
             val fp = Build.FINGERPRINT.lowercase()
             val model = Build.MODEL.lowercase()

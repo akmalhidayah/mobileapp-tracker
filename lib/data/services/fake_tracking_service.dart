@@ -67,6 +67,7 @@ class FakeTrackingService implements TrackingService, KendaliSimulasi {
       _nomorSesi = 0,
       _generasi = 0;
   String _sessionId = '', _nomorTruk = '';
+  String? _kendalaAktif;
   DateTime _mulaiPada = DateTime.fromMillisecondsSinceEpoch(0);
   double _meter = 0, _arah = 0;
   bool _menujuBongkar = false;
@@ -134,6 +135,7 @@ class FakeTrackingService implements TrackingService, KendaliSimulasi {
     pengingat12Jam: _pengingat,
     otomatis: _otomatis,
     perluDicek: _mesin.perluDicek,
+    kendalaAktif: _aktif ? _kendalaAktif : null,
   );
   void _pancarkan() {
     if (!_dibuang && _sessionId.isNotEmpty) _pengendali.add(snapshot);
@@ -230,6 +232,7 @@ class FakeTrackingService implements TrackingService, KendaliSimulasi {
     _posisi = null;
     _otomatis = false;
     _pengingat = false;
+    _kendalaAktif = null;
     _mesin.reset();
     _aktif = true;
     _rekam(0);
@@ -356,11 +359,20 @@ class FakeTrackingService implements TrackingService, KendaliSimulasi {
   }
 
   @override
+  Future<void> laporKendala(String jenis) async {
+    if (!_aktif || _dibuang) return;
+    if (!SnapshotSesi.jenisKendalaDiizinkan.contains(jenis)) return;
+    _kendalaAktif = jenis == 'issue_resolved' ? null : jenis;
+    _pancarkan();
+  }
+
+  @override
   Future<void> selesai() async {
     if (!_aktif || _dibuang) return;
     final generasi = _generasi;
     final id = _sessionId;
     _aktif = false;
+    _kendalaAktif = null;
     _timer?.cancel();
     _timer = null;
     _pancarkan();
@@ -402,6 +414,7 @@ class FakeTrackingService implements TrackingService, KendaliSimulasi {
     _percepatan = 1;
     _otomatis = false;
     _pengingat = false;
+    _kendalaAktif = null;
     _mesin.reset();
   }
 

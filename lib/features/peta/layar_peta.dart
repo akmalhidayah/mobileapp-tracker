@@ -9,7 +9,6 @@ import '../../core/utils/format.dart';
 import '../../core/utils/geo.dart';
 import '../../core/widgets/komponen.dart';
 import '../../core/widgets/visual_identitas.dart';
-import '../../data/dummy/dummy_data.dart';
 import '../../data/models/status_perjalanan.dart';
 import 'kontrol_peta.dart';
 import 'peta_sesi.dart';
@@ -22,7 +21,7 @@ class LayarPeta extends StatelessWidget {
     final bongkar =
         s.status == StatusPerjalanan.bermuatan ||
         s.status == StatusPerjalanan.diDumping;
-    final tujuan = bongkar ? DummyData.titikBongkar : DummyData.titikMuat;
+    final tujuan = bongkar ? state.areaBongkar : state.areaMuat;
     final status = s.lokasiTersedia ? s.status.tahap : 'Lokasi usang';
     final warna = s.lokasiTersedia
         ? warnaStatusPeta(s.status)
@@ -98,7 +97,7 @@ class LayarPeta extends StatelessWidget {
                     children: [
                       Expanded(
                         child: _NilaiPeta(
-                          'Kecepatan simulasi',
+                          state.loginDemo ? 'Kecepatan simulasi' : 'Kecepatan',
                           posisi == null || !s.lokasiTersedia
                               ? '—'
                               : formatKecepatan(posisi.kecepatan),
@@ -107,7 +106,9 @@ class LayarPeta extends StatelessWidget {
                       const SizedBox(width: AppSpace.s8),
                       Expanded(
                         child: _NilaiPeta(
-                          'Jarak lurus (simulasi)',
+                          state.loginDemo
+                              ? 'Jarak lurus (simulasi)'
+                              : 'Jarak lurus ke tujuan',
                           posisi == null
                               ? '—'
                               : formatJarak(

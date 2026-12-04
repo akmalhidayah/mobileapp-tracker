@@ -368,7 +368,9 @@ class PetaSesiState extends State<PetaSesi> {
                                 ? 'Menunggu posisi GPS.'
                                 : !s.lokasiTersedia
                                 ? 'Lokasi tidak tersedia. Menampilkan posisi terakhir.'
-                                : 'Peta dasar tidak tersedia. Posisi simulasi tetap diperbarui.',
+                                : AppScope.of(context).loginDemo
+                                ? 'Peta dasar tidak tersedia. Posisi simulasi tetap diperbarui.'
+                                : 'Peta dasar belum termuat. Posisi GPS tetap direkam.',
                             style: AppText.mikro,
                           ),
                           if (_gagal && !widget.tileGagal)

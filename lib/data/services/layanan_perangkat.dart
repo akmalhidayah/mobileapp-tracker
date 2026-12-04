@@ -13,6 +13,7 @@ abstract interface class LayananPerangkat {
   Future<StatusPerangkatLengkap> statusLengkap();
   Future<Map<PengaturanHp, bool>> aturKesiapan(PengaturanHp pengaturan);
   Future<StatusPerangkatLengkap> bukaOpsiPengembang();
+  Future<bool> bukaUrlUnduhan(String url);
   Future<Map<PengaturanHp, bool>> resetKesiapan();
 }
 
@@ -58,6 +59,19 @@ class AndroidLayananPerangkat implements LayananPerangkat {
       const {'jenis': 'opsiPengembang'},
     );
     return _uraiLengkap(mentah);
+  }
+
+  @override
+  Future<bool> bukaUrlUnduhan(String url) async {
+    try {
+      final hasil = await _kanal.invokeMethod<bool>(
+        'bukaUrlUnduhan',
+        {'url': url},
+      );
+      return hasil == true;
+    } on MissingPluginException {
+      return false;
+    }
   }
 
   @override

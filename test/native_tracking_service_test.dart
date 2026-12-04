@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:aplikasi_supir/app/nama_rute.dart';
 import 'package:aplikasi_supir/data/models/pengaturan_hp.dart';
+import 'package:aplikasi_supir/data/models/snapshot_sesi.dart';
 import 'package:aplikasi_supir/data/models/status_perjalanan.dart';
 import 'package:aplikasi_supir/data/services/akun_sopir_api.dart';
 import 'package:aplikasi_supir/data/services/layanan_perangkat.dart';
@@ -194,6 +195,9 @@ void main() {
         if (path == '/api/v1/driver/shifts/stop/') {
           stopServerDipanggil++;
           return http.Response('', 200);
+        }
+        if (path == '/api/v1/driver/app-version/') {
+          return http.Response('{"tersedia":false}', 200);
         }
         fail('Path tak terduga: $path');
       }),
@@ -419,6 +423,9 @@ void main() {
         if (path == '/api/v1/driver/logout/') {
           return http.Response('', 204);
         }
+        if (path == '/api/v1/driver/app-version/') {
+          return http.Response('{"tersedia":false}', 200);
+        }
         fail('Endpoint tak terduga: $path');
       }),
     );
@@ -605,6 +612,9 @@ void main() {
         if (path == '/api/v1/driver/logout/') {
           return http.Response('', 204);
         }
+        if (path == '/api/v1/driver/app-version/') {
+          return http.Response('{"tersedia":false}', 200);
+        }
         fail('Endpoint tak terduga: $path');
       }),
     );
@@ -747,6 +757,9 @@ void main() {
             }),
             200,
           );
+        }
+        if (req.url.path == '/api/v1/driver/app-version/') {
+          return http.Response('{"tersedia":false}', 200);
         }
         fail('Endpoint tak terduga: ${req.url.path}');
       }),
@@ -906,6 +919,9 @@ void main() {
             201,
           );
         }
+        if (path == '/api/v1/driver/app-version/') {
+          return http.Response('{"tersedia":false}', 200);
+        }
         fail('Endpoint tak terduga: $path');
       }),
     );
@@ -945,5 +961,188 @@ void main() {
     areaOperasiJson = '[]';
     await layananPulih.muatStatusAwal();
     expect(layananPulih.areaOperasiAktif, isEmpty);
+  });
+
+  test('pembaruan APK otomatis menolak lintas-origin dan laporKendala memperbarui status sesi', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final awal = DateTime.utc(2026, 12, 4, 2, 0, 0);
+    final kesiapanPenuh = <String, bool>{
+      for (final p in PengaturanHp.values) p.name: true,
+    };
+    String? urlDibuka;
+    String? kendalaNative;
+    Map<String, Object?>? sesiNative;
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(kanalPerangkat, (call) async {
+          if (call.method == 'statusKesiapan') return kesiapanPenuh;
+          if (call.method == 'bukaUrlUnduhan') {
+            final arg = call.arguments as Map<Object?, Object?>;
+            urlDibuka = arg['url'] as String?;
+            return true;
+          }
+          return null;
+        });
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(kanalPelacakan, (call) async {
+          switch (call.method) {
+            case 'perbaruiKredensial':
+            case 'bersihkanKonteksAkun':
+              return null;
+            case 'ambilStatus':
+              return {'terkini': sesiNative, 'riwayat': const []};
+            case 'mulaiShift':
+              final arg = Map<String, Object?>.from(call.arguments as Map);
+              kendalaNative = null;
+              sesiNative = {
+                'sessionId': arg['sessionId'],
+                'pengemudiId': arg['pengemudiId'],
+                'nomorTruk': arg['nomorTruk'],
+                'aktif': true,
+                'waktuMs': awal.millisecondsSinceEpoch,
+                'durasiDetik': 10,
+                'status': 'kosong',
+                'ritase': 0,
+                'belumTerkirim': 0,
+                'titikTerkirim': 1,
+                'gpsAktif': true,
+                'izinLokasi': true,
+                'baterai': 90,
+                'sedangDicas': false,
+                'kendalaAktif': kendalaNative,
+              };
+              return {'terkini': sesiNative, 'riwayat': const []};
+            case 'laporKendala':
+              final arg = Map<String, Object?>.from(call.arguments as Map);
+              final jenis = arg['jenis'] as String;
+              kendalaNative = jenis == 'issue_resolved' ? null : jenis;
+              sesiNative = {...?sesiNative, 'kendalaAktif': kendalaNative};
+              return {'terkini': sesiNative, 'riwayat': const []};
+            default:
+              return null;
+          }
+        });
+
+    var payloadVersi = <String, Object?>{
+      'tersedia': true,
+      'versi': '1.0.6',
+      'build': buildAplikasiSaatIni + 1,
+      'ukuran': '24,8 MB',
+      'url_unduh': 'https://evil.example/Tracker.apk',
+    };
+
+    final api = AkunSopirApi(
+      alamat: Uri.parse('https://tracker.dept-pmms.com'),
+      instalasi: () async => 'instalasi-fitur-baru',
+      penyimpanan: const FlutterSecureStorage(),
+      klien: MockClient((req) async {
+        if (req.url.path == '/api/v1/driver/app-version/') {
+          return http.Response(jsonEncode(payloadVersi), 200);
+        }
+        if (req.url.path == '/api/v1/driver/login/') {
+          return http.Response(
+            jsonEncode({
+              'token': 'k' * 43,
+              'pengemudi': {
+                'id': 11,
+                'nama': 'Rahmat',
+                'nomor_hp': '+6281234567890',
+              },
+              'ekspeditur': {
+                'id': 1,
+                'nama': 'PT. Topabiring Trans Logistik',
+                'nama_singkat': 'Topabiring',
+              },
+              'versi_persetujuan': versiPersetujuanSopir,
+              'sudah_setuju': true,
+              'truk_terpilih_id': 7,
+              'truk': [
+                {'id': 7, 'nomor_lambung': 'DT-07', 'kapasitas_ton': '30'},
+              ],
+            }),
+            200,
+          );
+        }
+        if (req.url.path == '/api/v1/driver/session/') {
+          return http.Response(
+            jsonEncode({
+              'pengemudi': {
+                'id': 11,
+                'nama': 'Rahmat',
+                'nomor_hp': '+6281234567890',
+              },
+              'ekspeditur': {
+                'id': 1,
+                'nama': 'PT. Topabiring Trans Logistik',
+                'nama_singkat': 'Topabiring',
+              },
+              'versi_persetujuan': versiPersetujuanSopir,
+              'sudah_setuju': true,
+              'truk_terpilih_id': 7,
+              'truk': [
+                {'id': 7, 'nomor_lambung': 'DT-07', 'kapasitas_ton': '30'},
+              ],
+            }),
+            200,
+          );
+        }
+        if (req.url.path == '/api/v1/driver/shifts/start/') {
+          return http.Response(
+            jsonEncode({
+              'session_id': 'shf_kendala_1',
+              'truck_id': 7,
+              'nomor_lambung': 'DT-07',
+              'mulai': awal.toIso8601String(),
+              'config': {
+                'record_moving_s': 30,
+                'record_idle_s': 120,
+                'upload_s': 30,
+              },
+            }),
+            201,
+          );
+        }
+        fail('Endpoint tak terduga: ${req.url.path}');
+      }),
+    );
+
+    final state = AppState(
+      layanan: NativeTrackingService(api: api, dengarkanAliran: false),
+      apiAkun: api,
+      layananPerangkat: const AndroidLayananPerangkat(),
+    );
+    addTearDown(state.dispose);
+
+    // 1. URL lintas-origin (evil.example) wajib ditolak demi keamanan.
+    await state.periksaPembaruanAplikasi();
+    expect(state.pembaruanAplikasi, isNull);
+
+    // 2. Origin resmi (https://tracker.dept-pmms.com) dengan build lebih baru diterima & dapat diunduh.
+    payloadVersi = {
+      'tersedia': true,
+      'versi': '1.0.6',
+      'build': buildAplikasiSaatIni + 1,
+      'ukuran': '24,8 MB',
+      'url_unduh': 'https://tracker.dept-pmms.com/unduh/apk-sopir/',
+    };
+    await state.periksaPembaruanAplikasi();
+    expect(state.pembaruanAplikasi, isNotNull);
+    expect(state.pembaruanAplikasi!.versi, '1.0.6');
+    expect(await state.unduhPembaruanAplikasi(), isTrue);
+    expect(urlDibuka, 'https://tracker.dept-pmms.com/unduh/apk-sopir/');
+
+    // 3. Lapor kendala lapangan menolak kode liar, mencatat kode resmi, dan membersihkan saat selesai.
+    expect(await state.masuk(noHp: '081234567890', pin: '123456'), isTrue);
+    expect(await state.mulaiSesi(), isTrue);
+    expect(await state.laporKendala('kode_ilegal'), isFalse);
+    expect(state.sesi!.kendalaAktif, isNull);
+
+    expect(await state.laporKendala('issue_mechanical'), isTrue);
+    expect(state.sesi!.kendalaAktif, 'issue_mechanical');
+    expect(SnapshotSesi.labelKendala(state.sesi!.kendalaAktif), 'Kendala ban / mesin');
+
+    expect(await state.laporKendala('issue_resolved'), isTrue);
+    expect(state.sesi!.kendalaAktif, isNull);
   });
 }

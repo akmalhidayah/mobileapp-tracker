@@ -45,6 +45,7 @@ class AppState extends ChangeNotifier {
   Supir? _supir;
   bool _setuju = false, _mulai = false, _selesai = false, _dibuang = false;
   bool _opsiPengembangPerangkat = false;
+  InfoPembaruanAplikasi? _pembaruanAplikasi;
   final _kesiapan = Map<PengaturanHp, bool>.of(DummyData.kesiapanAwal);
   Truk? _truk;
   SnapshotSesi? _sesi;
@@ -116,6 +117,7 @@ class AppState extends ChangeNotifier {
       _terapkanProfil(profil);
       await _pulihkanSesiNative();
     }
+    unawaited(periksaPembaruanAplikasi());
   });
 
   Future<void> segarkanKesiapanPerangkat() async {
@@ -131,6 +133,25 @@ class AppState extends ChangeNotifier {
   }
 
   bool get opsiPengembangAktif => _opsiPengembangPerangkat;
+  InfoPembaruanAplikasi? get pembaruanAplikasi => _pembaruanAplikasi;
+
+  Future<void> periksaPembaruanAplikasi() async {
+    final api = _api;
+    if (api == null || _perangkat == null || loginDemo || _dibuang) return;
+    final info = await api.periksaPembaruan();
+    if (_dibuang) return;
+    if (_pembaruanAplikasi != info) {
+      _pembaruanAplikasi = info;
+      _beriTahu();
+    }
+  }
+
+  Future<bool> unduhPembaruanAplikasi() async {
+    final info = _pembaruanAplikasi;
+    final perangkat = _perangkat;
+    if (info == null || perangkat == null || _dibuang) return false;
+    return perangkat.bukaUrlUnduhan(info.urlUnduh.toString());
+  }
 
   Future<void> bukaPengaturanOpsiPengembang() async {
     final perangkat = _perangkat;
@@ -226,6 +247,7 @@ class AppState extends ChangeNotifier {
     if (_perangkat != null) await segarkanKesiapanPerangkat();
     await _pulihkanSesiNative();
     if (_layanan is! NativeTrackingService) _sesi = null;
+    unawaited(periksaPembaruanAplikasi());
   }
 
   Future<bool> masukGoogle() async {
@@ -531,6 +553,16 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> kirimSekarang() => _layanan.kirimSekarang();
+  Future<bool> laporKendala(String jenis) async {
+    if (!sesiAktif || sibuk) return false;
+    if (!SnapshotSesi.jenisKendalaDiizinkan.contains(jenis)) return false;
+    try {
+      await _layanan.laporKendala(jenis);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
   Future<void> cobaSinkronisasiLatar() async {
     if (perluSinkronisasiLatar) await kirimSekarang();
   }
@@ -666,6 +698,7 @@ class AppState extends ChangeNotifier {
     _mulai = false;
     _selesai = false;
     _opsiPengembangPerangkat = false;
+    _pembaruanAplikasi = null;
     _kesiapan
       ..clear()
       ..addAll(DummyData.kesiapanAwal);

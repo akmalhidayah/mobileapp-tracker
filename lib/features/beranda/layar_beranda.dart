@@ -79,6 +79,12 @@ class LayarBeranda extends StatelessWidget {
         const SizedBox(height: AppSpace.s8),
         Text('Siap untuk perjalanan hari ini?', style: AppText.isiBesar),
         const SizedBox(height: AppSpace.s24),
+        if (s.pembaruanAplikasi case final rilisBaru?)
+          BannerPeringatan(
+            'Pembaruan aplikasi tersedia (v${rilisBaru.versi}${rilisBaru.ukuran.isNotEmpty ? ' · ${rilisBaru.ukuran}' : ''}). Perbarui aplikasi untuk mendapatkan fitur terbaru.',
+            aksiLabel: s.kesiapanAsli ? 'Unduh APK' : null,
+            onAksi: s.kesiapanAsli ? () => s.unduhPembaruanAplikasi() : null,
+          ),
         KartuTruk(
           truk: s.truk!,
           namaVendor: s.supir!.vendor.namaSingkat,

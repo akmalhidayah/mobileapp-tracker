@@ -243,6 +243,18 @@ class NativeTrackingService implements TrackingService {
   }
 
   @override
+  Future<void> laporKendala(String jenis) async {
+    if (_dibuang || !SnapshotSesi.jenisKendalaDiizinkan.contains(jenis)) return;
+    await sinkronkanKredensial();
+    final hasil = await _kanalMetode.invokeMethod<Object?>('laporKendala', {
+      'jenis': jenis,
+      'pengemudiId': ?_pengemudiIdAktif,
+      'apiUrl': _apiUrl,
+    });
+    _terimaPayload(hasil);
+  }
+
+  @override
   Future<void> reset() async {
     if (_dibuang) return;
     final hasil = await _kanalMetode.invokeMethod<Object?>('reset', {
@@ -351,6 +363,7 @@ class NativeTrackingService implements TrackingService {
       selesaiTerkonfirmasi: data['selesaiTerkonfirmasi'] != false,
       opsiPengembangAktif: data['opsiPengembangAktif'] == true,
       lokasiPalsu: data['lokasiPalsu'] == true,
+      kendalaAktif: data['kendalaAktif'] as String?,
     );
   }
 

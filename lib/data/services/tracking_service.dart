@@ -10,6 +10,7 @@ abstract class TrackingService {
   /// Hentikan rekaman dahulu, lalu coba sinkronkan antrean.
   Future<void> selesai();
   Future<void> kirimSekarang();
+  Future<void> laporKendala(String jenis);
   Future<void> reset();
   void dispose();
 }
@@ -41,6 +42,9 @@ class PelacakanTidakTersediaService implements TrackingService {
 
   @override
   Future<void> kirimSekarang() async {}
+
+  @override
+  Future<void> laporKendala(String jenis) async {}
 
   @override
   Future<void> reset() async {}

@@ -39,6 +39,15 @@ typedef HasilKirimTitik = ({
 
 // Naikkan bersama versi kebijakan Django saat teks persetujuan berubah.
 const versiPersetujuanSopir = 1;
+const versiAplikasiSaatIni = '1.0.5';
+const buildAplikasiSaatIni = 7;
+
+typedef InfoPembaruanAplikasi = ({
+  String versi,
+  int build,
+  String ukuran,
+  Uri urlUnduh,
+});
 
 class KesalahanAkun implements Exception {
   const KesalahanAkun(this.pesan, {this.sesiHabis = false});
@@ -462,7 +471,7 @@ class AkunSopirApi {
       data: {
         'session_id': sessionId,
         'truck_id': ?trukId,
-        'app_version': '1.0.0',
+        'app_version': versiAplikasiSaatIni,
         'points': points,
         if (events.isNotEmpty) 'events': events,
       },
@@ -481,6 +490,67 @@ class AkunSopirApi {
       perluDicek: data['perlu_dicek'] == true,
       konfigurasi: _bacaKonfigurasi(data['config']),
     );
+  }
+
+  Future<InfoPembaruanAplikasi?> periksaPembaruan({
+    int buildLokal = buildAplikasiSaatIni,
+    String versiLokal = versiAplikasiSaatIni,
+  }) async {
+    try {
+      final request =
+          http.Request('GET', alamat.resolve('/api/v1/driver/app-version/'))
+            ..followRedirects = false
+            ..headers['Accept'] = 'application/json';
+      final respons = await _klien
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 6));
+      if (respons.statusCode != 200) return null;
+      final objek = jsonDecode(utf8.decode(respons.bodyBytes));
+      if (objek is! Map<String, dynamic>) return null;
+      if (objek['tersedia'] != true) return null;
+
+      final versiServer = (objek['versi'] as String?)?.trim() ?? '';
+      final buildServer = (objek['build'] as num?)?.toInt() ?? 0;
+      final ukuran = (objek['ukuran'] as String?)?.trim() ?? '';
+      final urlMentah = (objek['url_unduh'] as String?)?.trim() ?? '';
+      if (versiServer.isEmpty || urlMentah.isEmpty) return null;
+
+      final uriUnduh = Uri.tryParse(urlMentah);
+      if (uriUnduh == null || !uriUnduh.hasAuthority) return null;
+      // Keamanan: hanya terima URL unduhan dari origin resmi server API yang sama.
+      if (uriUnduh.origin != alamat.origin) return null;
+      if (!kDebugMode && uriUnduh.scheme != 'https') return null;
+
+      final lebihBaru = buildServer > buildLokal ||
+          (buildServer == buildLokal && _versiLebihBaru(versiServer, versiLokal));
+      if (!lebihBaru) return null;
+
+      return (
+        versi: versiServer,
+        build: buildServer,
+        ukuran: ukuran,
+        urlUnduh: uriUnduh,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static bool _versiLebihBaru(String server, String lokal) {
+    List<int> pecah(String teks) => teks
+        .split('.')
+        .map((bagian) => int.tryParse(bagian.trim()) ?? 0)
+        .toList();
+    final a = pecah(server);
+    final b = pecah(lokal);
+    final panjang = a.length > b.length ? a.length : b.length;
+    for (var i = 0; i < panjang; i++) {
+      final na = i < a.length ? a[i] : 0;
+      final nb = i < b.length ? b[i] : 0;
+      if (na != nb) return na > nb;
+    }
+    return false;
   }
 
   static KonfigurasiTelemetri _bacaKonfigurasi(Object? mentah) {

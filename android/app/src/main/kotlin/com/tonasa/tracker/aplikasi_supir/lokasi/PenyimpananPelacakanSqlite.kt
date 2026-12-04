@@ -32,6 +32,7 @@ data class DataSesiLokal(
     val durasiMuatDetik: Int,
     val durasiBongkarDetik: Int,
     val areaOperasiJson: String? = null,
+    val kendalaAktif: String? = null,
 )
 
 data class HasilAckPaket(
@@ -99,7 +100,8 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
                 durasi_bongkar_s INTEGER NOT NULL DEFAULT 4,
                 area_operasi_json TEXT,
                 pemuatan_server_ms INTEGER NOT NULL DEFAULT 0,
-                ritase_server INTEGER NOT NULL DEFAULT 0
+                ritase_server INTEGER NOT NULL DEFAULT 0,
+                kendala_aktif TEXT
             )
             """.trimIndent()
         )
@@ -158,6 +160,9 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
             db.execSQL("ALTER TABLE sesi_pelacakan ADD COLUMN pemuatan_server_ms INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE sesi_pelacakan ADD COLUMN ritase_server INTEGER NOT NULL DEFAULT 0")
         }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE sesi_pelacakan ADD COLUMN kendala_aktif TEXT")
+        }
     }
 
     @Synchronized
@@ -205,6 +210,7 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
                 put("durasi_muat_s", sesi.durasiMuatDetik)
                 put("durasi_bongkar_s", sesi.durasiBongkarDetik)
                 put("area_operasi_json", sesi.areaOperasiJson)
+                putNull("kendala_aktif")
             }
             db.insertWithOnConflict("sesi_pelacakan", null, nilai, SQLiteDatabase.CONFLICT_IGNORE)
             db.setTransactionSuccessful()
@@ -327,6 +333,46 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
     }
 
     @Synchronized
+    fun catatKendalaLapangan(sessionId: String, waktuMs: Long, jenis: String): Boolean {
+        if (jenis !in JENIS_KENDALA_DIIZINKAN) return false
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val aktif = db.rawQuery(
+                "SELECT 1 FROM sesi_pelacakan WHERE session_id = ? AND aktif = 1",
+                arrayOf(sessionId),
+            ).use { it.moveToFirst() }
+            if (!aktif) return false
+
+            val nilaiKejadian = ContentValues().apply {
+                put("session_id", sessionId)
+                put("waktu_ms", waktuMs)
+                put("jenis", jenis)
+                put("terkirim", 0)
+            }
+            db.insertWithOnConflict(
+                "antrean_kejadian",
+                null,
+                nilaiKejadian,
+                SQLiteDatabase.CONFLICT_IGNORE,
+            )
+
+            val updateSesi = ContentValues().apply {
+                if (jenis == "issue_resolved") {
+                    putNull("kendala_aktif")
+                } else {
+                    put("kendala_aktif", jenis)
+                }
+            }
+            db.update("sesi_pelacakan", updateSesi, "session_id = ?", arrayOf(sessionId))
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    @Synchronized
     fun perbaruiStatusLokal(
         sessionId: String,
         status: String,
@@ -349,6 +395,7 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
             put("aktif", 0)
             put("selesai_ms", selesaiMs)
             put("otomatis", if (otomatis) 1 else 0)
+            putNull("kendala_aktif")
         }
         writableDatabase.update(
             "sesi_pelacakan",
@@ -675,6 +722,7 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
             "selesaiTerkonfirmasi" to selesaiTerkonfirmasi,
             "opsiPengembangAktif" to opsiPengembangAktif,
             "lokasiPalsu" to lokasiPalsu,
+            "kendalaAktif" to (if (sesi.aktif) sesi.kendalaAktif else null),
         )
     }
 
@@ -735,6 +783,7 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
         val idxPengemudi = c.getColumnIndexOrThrow("pengemudi_id")
         val idxSelesai = c.getColumnIndexOrThrow("selesai_ms")
         val idxAck = c.getColumnIndexOrThrow("ack_terakhir_ms")
+        val idxKendala = c.getColumnIndex("kendala_aktif")
         return DataSesiLokal(
             sessionId = c.getString(c.getColumnIndexOrThrow("session_id")),
             pengemudiId = if (c.isNull(idxPengemudi)) null else c.getInt(idxPengemudi),
@@ -761,6 +810,7 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
             durasiMuatDetik = c.getInt(c.getColumnIndexOrThrow("durasi_muat_s")),
             durasiBongkarDetik = c.getInt(c.getColumnIndexOrThrow("durasi_bongkar_s")),
             areaOperasiJson = c.getString(c.getColumnIndexOrThrow("area_operasi_json")),
+            kendalaAktif = if (idxKendala >= 0 && !c.isNull(idxKendala)) c.getString(idxKendala) else null,
         )
     }
 
@@ -780,9 +830,16 @@ class PenyimpananPelacakanSqlite private constructor(context: Context) :
 
     companion object {
         private const val NAMA_DB = "tracker_pelacakan.db"
-        private const val VERSI_DB = 3
+        private const val VERSI_DB = 4
         const val MAKS_TITIK_PER_PAKET = 500
         private const val BATAS_RETENSI_7_HARI_MS = 7L * 24L * 60L * 60L * 1000L
+        val JENIS_KENDALA_DIIZINKAN = setOf(
+            "issue_mechanical",
+            "issue_queue",
+            "issue_road",
+            "driver_rest",
+            "issue_resolved",
+        )
 
         @Volatile
         private var instans: PenyimpananPelacakanSqlite? = null

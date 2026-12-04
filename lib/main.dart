@@ -89,6 +89,7 @@ class _AplikasiSupirState extends State<AplikasiSupir>
     if (siklus == AppLifecycleState.resumed) {
       if (state.kesiapanAsli) {
         unawaited(state.segarkanKesiapanPerangkat());
+        unawaited(state.periksaPembaruanAplikasi());
       }
       if (state.perluSinkronisasiLatar) {
         unawaited(state.cobaSinkronisasiLatar());

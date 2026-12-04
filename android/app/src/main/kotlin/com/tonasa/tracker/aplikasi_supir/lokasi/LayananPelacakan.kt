@@ -35,6 +35,7 @@ class LayananPelacakan : Service() {
     private val handlerUtama = Handler(Looper.getMainLooper())
     private val eksekutorIo = Executors.newSingleThreadExecutor()
     private val sedangSinkron = AtomicBoolean(false)
+    private val perluSinkronUlang = AtomicBoolean(false)
 
     private lateinit var penyimpanan: PenyimpananPelacakanSqlite
     private lateinit var locationManager: LocationManager
@@ -220,6 +221,23 @@ class LayananPelacakan : Service() {
                 picuSinkronisasiSekarang()
                 handlerUtama.removeCallbacks(detakPerDetik)
                 handlerUtama.post(detakPerDetik)
+                return START_STICKY
+            }
+            AKSI_LAPOR_KENDALA -> {
+                val jenis = intent.getStringExtra("jenis") ?: ""
+                val ucapan = when (jenis) {
+                    "issue_resolved" -> "Status kembali normal. Hati-hati melanjutkan perjalanan."
+                    "driver_rest" -> "Status istirahat dikirim ke pusat pantau."
+                    else -> "Laporan kendala dikirim ke pusat pantau. Utamakan keselamatan."
+                }
+                pemanduSuara?.ucapkan(teks = ucapan, topik = "kendala_lapangan")
+                jedaBackoffDetik = 0
+                pancarkanStatusKeFlutter()
+                picuSinkronisasiSekarang()
+                if (penyimpanan.ambilSesiAktif() != null) {
+                    handlerUtama.removeCallbacks(detakPerDetik)
+                    handlerUtama.post(detakPerDetik)
+                }
                 return START_STICKY
             }
             AKSI_PELANGGARAN_KEAMANAN -> {
@@ -695,7 +713,11 @@ class LayananPelacakan : Service() {
     }
 
     fun picuSinkronisasiSekarang() {
-        if (!sedangSinkron.compareAndSet(false, true)) return
+        if (!sedangSinkron.compareAndSet(false, true)) {
+            perluSinkronUlang.set(true)
+            return
+        }
+        perluSinkronUlang.set(false)
         pancarkanStatusKeFlutter()
 
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
@@ -809,6 +831,12 @@ class LayananPelacakan : Service() {
                     gagalKirimTerakhir = adaGalatAkunAktif
                     val sesiAktif = penyimpanan.ambilSesiAktif()
                     val masihPerluSinkron = penyimpanan.adaSesiPerluSinkronDenganToken(this)
+
+                    if (perluSinkronUlang.compareAndSet(true, false) && masihPerluSinkron && !adaGalatUmum) {
+                        jedaBackoffDetik = 0
+                        picuSinkronisasiSekarang()
+                        return@post
+                    }
 
                     if (adaGalatUmum && masihPerluSinkron) {
                         jedaBackoffDetik = if (jedaBackoffDetik == 0) 15 else minOf(300, jedaBackoffDetik * 2)
@@ -963,6 +991,7 @@ class LayananPelacakan : Service() {
         const val AKSI_MULAI = "com.tonasa.tracker.AKSI_MULAI"
         const val AKSI_SELESAI = "com.tonasa.tracker.AKSI_SELESAI"
         const val AKSI_KIRIM_SEKARANG = "com.tonasa.tracker.AKSI_KIRIM_SEKARANG"
+        const val AKSI_LAPOR_KENDALA = "com.tonasa.tracker.AKSI_LAPOR_KENDALA"
         const val AKSI_PELANGGARAN_KEAMANAN = "com.tonasa.tracker.AKSI_PELANGGARAN_KEAMANAN"
 
         const val KANAL_PELACAKAN = "pelacakan_shift"

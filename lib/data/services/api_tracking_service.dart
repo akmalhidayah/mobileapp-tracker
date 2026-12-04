@@ -103,6 +103,7 @@ class ApiTrackingService implements TrackingService, KendaliSimulasi {
 
   String _sessionId = '';
   String _nomorTruk = '';
+  String? _kendalaAktif;
   DateTime _mulaiPada = DateTime.fromMillisecondsSinceEpoch(0);
   double _meter = 0;
   double _arah = 0;
@@ -199,6 +200,7 @@ class ApiTrackingService implements TrackingService, KendaliSimulasi {
       otomatis: _otomatis,
       perluDicek: _mesin.perluDicek || (q?.perluDicekServer ?? false),
       selesaiTerkonfirmasi: _aktif || q?.selesaiPending == null,
+      kendalaAktif: _aktif ? _kendalaAktif : null,
     );
   }
 
@@ -345,6 +347,7 @@ class ApiTrackingService implements TrackingService, KendaliSimulasi {
     _otomatis = false;
     _pengingat = false;
     _bateraiRendahTercatat = false;
+    _kendalaAktif = null;
 
     _antreanSesi.putIfAbsent(
       _sessionId,
@@ -564,11 +567,22 @@ class ApiTrackingService implements TrackingService, KendaliSimulasi {
   }
 
   @override
+  Future<void> laporKendala(String jenis) async {
+    if (!_aktif || _dibuang) return;
+    if (!SnapshotSesi.jenisKendalaDiizinkan.contains(jenis)) return;
+    _catatKejadian(jenis);
+    _kendalaAktif = jenis == 'issue_resolved' ? null : jenis;
+    _pancarkan();
+    unawaited(kirimSekarang());
+  }
+
+  @override
   Future<void> selesai() async {
     if (!_aktif || _dibuang) return;
     final generasi = _generasi;
     final id = _sessionId;
     _aktif = false;
+    _kendalaAktif = null;
     _timer?.cancel();
     _timer = null;
     _antreanSesi[id]?.selesaiPending = (waktu: _sekarang, otomatis: _otomatis);
@@ -612,6 +626,7 @@ class ApiTrackingService implements TrackingService, KendaliSimulasi {
     _otomatis = false;
     _pengingat = false;
     _bateraiRendahTercatat = false;
+    _kendalaAktif = null;
     _mesin.reset();
   }
 

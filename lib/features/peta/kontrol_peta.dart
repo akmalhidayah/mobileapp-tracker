@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/app_scope.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_space.dart';
@@ -111,7 +112,13 @@ class LegendaPeta extends StatelessWidget {
                   AppColors.titikBongkar,
                   Icons.location_on_rounded,
                 ),
-                ('Rute simulasi', AppColors.ruteGaris, Icons.horizontal_rule),
+                (
+                  AppScope.of(context).loginDemo
+                      ? 'Rute simulasi'
+                      : 'Rute angkutan',
+                  AppColors.ruteGaris,
+                  Icons.horizontal_rule,
+                ),
                 ('Jejak sesi', AppColors.jejak, Icons.horizontal_rule),
               ]),
             ),
