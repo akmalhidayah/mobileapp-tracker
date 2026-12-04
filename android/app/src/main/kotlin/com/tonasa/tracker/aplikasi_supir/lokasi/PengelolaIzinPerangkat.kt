@@ -440,9 +440,9 @@ class PengelolaIzinPerangkat(private val context: Context) {
             }
             val hasil = terbaik ?: return null
             if (!hasil.latitude.isFinite() || !hasil.longitude.isFinite()) return null
-            // Bulatkan ke ~1,1 km (2 desimal) khusus untuk prakiraan cuaca lokal tanpa merekam jejak presisi.
-            val latBulat = kotlin.math.round(hasil.latitude * 100.0) / 100.0
-            val lonBulat = kotlin.math.round(hasil.longitude * 100.0) / 100.0
+            // Bulatkan ke ~110 m (3 desimal) untuk pembacaan kecamatan/kabupaten & prakiraan cuaca lokal.
+            val latBulat = kotlin.math.round(hasil.latitude * 1000.0) / 1000.0
+            val lonBulat = kotlin.math.round(hasil.longitude * 1000.0) / 1000.0
             return mapOf("lat" to latBulat, "lon" to lonBulat)
         }
     }

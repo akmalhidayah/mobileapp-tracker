@@ -155,7 +155,7 @@ class AppState extends ChangeNotifier {
     pesanK3:
         'Jalur hauling basah · Jaga jarak pengereman aman & pastikan terpal bak clinker tertutup rapat.',
     lokasiAnda: (
-      nama: 'Di Tambang Tonasa',
+      nama: 'Bungoro, Kab. Pangkep',
       suhuC: 28,
       kondisi: 'Hujan sedang',
       kategori: 'hujan',

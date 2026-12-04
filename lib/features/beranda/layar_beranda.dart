@@ -320,7 +320,7 @@ class _LayarBerandaState extends State<LayarBeranda> {
   }
 }
 
-class _KartuHeroSopirCuaca extends StatefulWidget {
+class _KartuHeroSopirCuaca extends StatelessWidget {
   const _KartuHeroSopirCuaca({
     required this.namaSopir,
     required this.namaVendor,
@@ -339,46 +339,6 @@ class _KartuHeroSopirCuaca extends StatefulWidget {
   final VoidCallback onSegarkan;
   final VoidCallback? onInfo;
 
-  @override
-  State<_KartuHeroSopirCuaca> createState() => _KartuHeroSopirCuacaState();
-}
-
-class _KartuHeroSopirCuacaState extends State<_KartuHeroSopirCuaca>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pengontrol = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 7),
-  );
-
-  bool get _dalamLingkunganUji =>
-      WidgetsBinding.instance.runtimeType.toString().contains('Test');
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _sinkronkanAnimasi();
-  }
-
-  void _sinkronkanAnimasi() {
-    final kurangiGerak = MediaQuery.disableAnimationsOf(context);
-    if (!kurangiGerak && !_dalamLingkunganUji) {
-      if (!_pengontrol.isAnimating) {
-        _pengontrol.repeat();
-      }
-    } else {
-      if (_pengontrol.isAnimating) {
-        _pengontrol.stop();
-      }
-      _pengontrol.value = 0.35;
-    }
-  }
-
-  @override
-  void dispose() {
-    _pengontrol.dispose();
-    super.dispose();
-  }
-
   static String _sapaanWaktu() {
     final jamWita = DateTime.now().toUtc().add(const Duration(hours: 8)).hour;
     if (jamWita >= 4 && jamWita < 11) return 'Selamat Pagi';
@@ -389,8 +349,7 @@ class _KartuHeroSopirCuacaState extends State<_KartuHeroSopirCuaca>
 
   @override
   Widget build(BuildContext context) {
-    final infoCuaca = widget.cuaca;
-    final kategoriAktif = infoCuaca?.lokasiAnda.kategori ?? 'cerah_berawan';
+    final infoCuaca = cuaca;
 
     return Container(
       decoration: BoxDecoration(
@@ -399,15 +358,15 @@ class _KartuHeroSopirCuacaState extends State<_KartuHeroSopirCuaca>
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            AppColors.oranyeHeroTerang,
-            AppColors.aksen,
-            AppColors.oranyeHeroDalam,
+            AppColors.unguBrandTerang,
+            AppColors.unguBrand,
+            AppColors.unguBrandTua,
           ],
-          stops: [0, 0.52, 1],
+          stops: [0, 0.54, 1],
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.aksen.withValues(alpha: 0.22),
+            color: AppColors.unguBrandTua.withValues(alpha: 0.22),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -417,18 +376,10 @@ class _KartuHeroSopirCuacaState extends State<_KartuHeroSopirCuaca>
         borderRadius: AppRadius.brKartu,
         child: Stack(
           children: [
-            Positioned.fill(
+            const Positioned.fill(
               child: ExcludeSemantics(
                 child: IgnorePointer(
-                  child: AnimatedBuilder(
-                    animation: _pengontrol,
-                    builder: (_, _) => CustomPaint(
-                      painter: _PelukisLatarCuaca(
-                        kategori: kategoriAktif,
-                        progres: _pengontrol.value,
-                      ),
-                    ),
-                  ),
+                  child: CustomPaint(painter: _PelukisIlustrasiStatisHero()),
                 ),
               ),
             ),
@@ -445,16 +396,16 @@ class _KartuHeroSopirCuacaState extends State<_KartuHeroSopirCuaca>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${_sapaanWaktu()}, ${widget.namaSopir}',
+                              '${_sapaanWaktu()}, $namaSopir',
                               style: AppText.subjudul.copyWith(
-                                color: AppColors.teks,
+                                color: AppColors.teksTerbalik,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               'Siap untuk perjalanan hari ini?',
-                              style: AppText.kecilTebal.copyWith(
-                                color: AppColors.oranyeSubteks,
+                              style: AppText.kecil.copyWith(
+                                color: AppColors.teksTerbalikSekunder,
                               ),
                             ),
                           ],
@@ -463,18 +414,18 @@ class _KartuHeroSopirCuacaState extends State<_KartuHeroSopirCuaca>
                       const SizedBox(width: AppSpace.s8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpace.s8,
+                          horizontal: 10,
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.oranyePodCuaca,
+                          color: AppColors.heroKaca,
                           borderRadius: AppRadius.brChip,
-                          border: Border.all(color: AppColors.oranyeGarisPod),
+                          border: Border.all(color: AppColors.heroGaris),
                         ),
                         child: Text(
-                          widget.namaVendor,
+                          namaVendor,
                           style: AppText.mikro.copyWith(
-                            color: AppColors.aksenTeks,
+                            color: AppColors.teksTerbalik,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -488,37 +439,41 @@ class _KartuHeroSopirCuacaState extends State<_KartuHeroSopirCuaca>
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.oranyePodCuaca.withValues(alpha: 0.94),
+                      color: AppColors.unguPodCuaca.withValues(alpha: 0.72),
                       borderRadius: AppRadius.brInput,
-                      border: Border.all(color: AppColors.oranyeGarisPod),
+                      border: Border.all(color: AppColors.heroGaris),
                     ),
                     child: infoCuaca != null
                         ? _BarisCuacaUtama(
                             cuaca: infoCuaca,
-                            sedangMuat: widget.sedangMuat,
-                            bisaSegarkan: widget.bisaSegarkan,
-                            onSegarkan: widget.onSegarkan,
-                            onInfo: widget.onInfo,
+                            sedangMuat: sedangMuat,
+                            bisaSegarkan: bisaSegarkan,
+                            onSegarkan: onSegarkan,
+                            onInfo: onInfo,
                           )
                         : Row(
                             children: [
-                              const _IkonCuacaBesar(kategori: 'cerah_berawan'),
+                              const _IkonCuacaIlustrasi(
+                                kategori: 'cerah_berawan',
+                                siang: true,
+                                anginKmh: 0,
+                              ),
                               const SizedBox(width: AppSpace.s12),
                               Expanded(
                                 child: Text(
-                                  widget.sedangMuat
-                                      ? 'Memuat cuaca lokasi Anda…'
+                                  sedangMuat
+                                      ? 'Memuat cuaca daerah Anda…'
                                       : 'Cuaca lokasi siap dimuat saat online.',
                                   style: AppText.kecilTebal.copyWith(
-                                    color: AppColors.teks,
+                                    color: AppColors.teksTerbalik,
                                   ),
                                 ),
                               ),
-                              if (widget.bisaSegarkan && !widget.sedangMuat)
+                              if (bisaSegarkan && !sedangMuat)
                                 _TombolIkonMini(
                                   ikon: Icons.refresh_rounded,
                                   tooltip: 'Segarkan cuaca',
-                                  onTap: widget.onSegarkan,
+                                  onTap: onSegarkan,
                                 ),
                             ],
                           ),
@@ -556,7 +511,11 @@ class _BarisCuacaUtama extends StatelessWidget {
 
     return Row(
       children: [
-        _IkonCuacaBesar(kategori: titik.kategori),
+        _IkonCuacaIlustrasi(
+          kategori: titik.kategori,
+          siang: titik.siang,
+          anginKmh: titik.anginKmh,
+        ),
         const SizedBox(width: AppSpace.s12),
         Expanded(
           child: Column(
@@ -567,7 +526,7 @@ class _BarisCuacaUtama extends StatelessWidget {
                   const Icon(
                     Icons.place_rounded,
                     size: 13,
-                    color: AppColors.aksenTeks,
+                    color: AppColors.cuacaHujan,
                   ),
                   const SizedBox(width: 3),
                   Expanded(
@@ -576,8 +535,8 @@ class _BarisCuacaUtama extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.mikro.copyWith(
-                        color: AppColors.aksenTeks,
-                        fontWeight: FontWeight.w700,
+                        color: AppColors.teksTerbalikSekunder,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -592,12 +551,14 @@ class _BarisCuacaUtama extends StatelessWidget {
                   Text(
                     '${titik.suhuC}°C',
                     style: AppText.subjudulBesar.copyWith(
-                      color: AppColors.teks,
+                      color: AppColors.teksTerbalik,
                     ),
                   ),
                   Text(
                     titik.kondisi,
-                    style: AppText.label.copyWith(color: AppColors.teks),
+                    style: AppText.label.copyWith(
+                      color: AppColors.teksTerbalik,
+                    ),
                   ),
                 ],
               ),
@@ -614,7 +575,7 @@ class _BarisCuacaUtama extends StatelessWidget {
             onTap: onInfo!,
           ),
         if (bisaSegarkan) ...[
-          const SizedBox(width: 2),
+          const SizedBox(width: 4),
           _TombolIkonMini(
             ikon: Icons.refresh_rounded,
             tooltip: 'Segarkan cuaca',
@@ -657,9 +618,9 @@ class _TombolIkonMini extends StatelessWidget {
           width: 34,
           height: 34,
           decoration: BoxDecoration(
-            color: AppColors.aksenLembut,
+            color: AppColors.heroKaca,
             shape: BoxShape.circle,
-            border: Border.all(color: AppColors.oranyeGarisPod),
+            border: Border.all(color: AppColors.heroGaris),
           ),
           child: Stack(
             alignment: Alignment.center,
@@ -667,17 +628,21 @@ class _TombolIkonMini extends StatelessWidget {
               Icon(
                 ikon,
                 size: 18,
-                color: redup ? AppColors.teksSekunder : AppColors.aksenTeks,
+                color: redup
+                    ? AppColors.teksTerbalikSekunder
+                    : AppColors.teksTerbalik,
               ),
               if (tandaPerhatian)
                 Positioned(
-                  top: 6,
-                  right: 6,
+                  top: 5,
+                  right: 5,
                   child: Container(
                     width: 7,
                     height: 7,
                     decoration: BoxDecoration(
-                      color: bahaya ? AppColors.bahaya : AppColors.aksen,
+                      color: bahaya
+                          ? AppColors.cuacaBahaya
+                          : AppColors.cuacaCerah,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -690,203 +655,447 @@ class _TombolIkonMini extends StatelessWidget {
   );
 }
 
-class _IkonCuacaBesar extends StatelessWidget {
-  const _IkonCuacaBesar({required this.kategori});
-  final String kategori;
-
-  @override
-  Widget build(BuildContext context) {
-    final hujan =
-        kategori == 'hujan' ||
-        kategori == 'hujan_lebat' ||
-        kategori == 'gerimis';
-    final petir = kategori == 'petir';
-    final cerah = kategori == 'cerah';
-    final cerahBerawan = kategori == 'cerah_berawan';
-
-    return Container(
-      width: 52,
-      height: 52,
-      decoration: BoxDecoration(
-        color: hujan || petir ? AppColors.infoLembut : AppColors.aksenLembut,
-        borderRadius: AppRadius.brInput,
-        border: Border.all(
-          color: hujan || petir ? AppColors.garis : AppColors.oranyeGarisPod,
-        ),
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          if (petir)
-            const Icon(
-              Icons.thunderstorm_rounded,
-              size: 34,
-              color: AppColors.bahaya,
-            )
-          else if (hujan) ...[
-            const Positioned(
-              top: 5,
-              child: Icon(
-                Icons.cloud_rounded,
-                size: 31,
-                color: AppColors.info,
-              ),
-            ),
-            const Positioned(
-              bottom: 6,
-              left: 14,
-              child: Icon(
-                Icons.water_drop_rounded,
-                size: 10,
-                color: AppColors.info,
-              ),
-            ),
-            const Positioned(
-              bottom: 4,
-              child: Icon(
-                Icons.water_drop_rounded,
-                size: 11,
-                color: AppColors.info,
-              ),
-            ),
-            const Positioned(
-              bottom: 6,
-              right: 14,
-              child: Icon(
-                Icons.water_drop_rounded,
-                size: 10,
-                color: AppColors.info,
-              ),
-            ),
-          ] else if (cerah)
-            const Icon(
-              Icons.wb_sunny_rounded,
-              size: 34,
-              color: AppColors.aksen,
-            )
-          else if (cerahBerawan) ...[
-            const Positioned(
-              top: 7,
-              right: 8,
-              child: Icon(
-                Icons.wb_sunny_rounded,
-                size: 22,
-                color: AppColors.aksen,
-              ),
-            ),
-            const Positioned(
-              bottom: 7,
-              left: 8,
-              child: Icon(
-                Icons.cloud_rounded,
-                size: 30,
-                color: AppColors.aksenGaris,
-              ),
-            ),
-          ] else ...[
-            const Positioned(
-              top: 9,
-              right: 8,
-              child: Icon(
-                Icons.cloud_outlined,
-                size: 22,
-                color: AppColors.aksenTeks,
-              ),
-            ),
-            const Positioned(
-              bottom: 8,
-              left: 8,
-              child: Icon(
-                Icons.cloud_rounded,
-                size: 30,
-                color: AppColors.aksenGaris,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _PelukisLatarCuaca extends CustomPainter {
-  const _PelukisLatarCuaca({required this.kategori, required this.progres});
-
-  final String kategori;
-  final double progres;
+class _PelukisIlustrasiStatisHero extends CustomPainter {
+  const _PelukisIlustrasiStatisHero();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final hujan =
-        kategori == 'hujan' ||
-        kategori == 'hujan_lebat' ||
-        kategori == 'gerimis' ||
-        kategori == 'petir';
-    final cerah = kategori == 'cerah';
+    final pendarKanan = Paint()
+      ..color = AppColors.unguBrandAksen.withValues(alpha: 0.22);
+    canvas.drawCircle(
+      Offset(size.width * 0.90, -10),
+      78,
+      pendarKanan,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.76, 12),
+      42,
+      Paint()..color = AppColors.permukaan.withValues(alpha: 0.05),
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.12, size.height + 16),
+      64,
+      Paint()..color = AppColors.unguBrandAksen.withValues(alpha: 0.14),
+    );
+  }
 
-    if (cerah) {
-      final pusat = Offset(size.width * 0.88, size.height * 0.18);
-      final denyut = 0.5 + 0.5 * math.sin(progres * math.pi * 2);
-      final kuasLingkar = Paint()
-        ..color = AppColors.permukaan.withValues(alpha: 0.14 + 0.06 * denyut);
-      canvas.drawCircle(pusat, 44 + 8 * denyut, kuasLingkar);
-      canvas.drawCircle(
-        pusat,
-        72 + 12 * denyut,
-        Paint()..color = AppColors.permukaan.withValues(alpha: 0.08),
+  @override
+  bool shouldRepaint(covariant _PelukisIlustrasiStatisHero oldDelegate) =>
+      false;
+}
+
+class _IkonCuacaIlustrasi extends StatelessWidget {
+  const _IkonCuacaIlustrasi({
+    required this.kategori,
+    required this.siang,
+    required this.anginKmh,
+  });
+
+  final String kategori;
+  final bool siang;
+  final int anginKmh;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 54,
+    height: 54,
+    child: CustomPaint(
+      painter: _PelukisIkonCuacaIlustrasi(
+        kategori: kategori,
+        siang: siang,
+        berangin: anginKmh >= 26,
+      ),
+    ),
+  );
+}
+
+class _PelukisIkonCuacaIlustrasi extends CustomPainter {
+  const _PelukisIkonCuacaIlustrasi({
+    required this.kategori,
+    required this.siang,
+    required this.berangin,
+  });
+
+  final String kategori;
+  final bool siang;
+  final bool berangin;
+
+  static Path _bentukAwan(Rect r) {
+    final w = r.width;
+    final h = r.height;
+    final dasar = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            r.left + w * 0.08,
+            r.top + h * 0.44,
+            w * 0.84,
+            h * 0.50,
+          ),
+          Radius.circular(h * 0.25),
+        ),
       );
-      final kuasSinar = Paint()
-        ..color = AppColors.permukaan.withValues(alpha: 0.16)
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round;
+    final kubahKiri = Path()
+      ..addOval(
+        Rect.fromCircle(
+          center: Offset(r.left + w * 0.30, r.top + h * 0.50),
+          radius: w * 0.21,
+        ),
+      );
+    final kubahUtama = Path()
+      ..addOval(
+        Rect.fromCircle(
+          center: Offset(r.left + w * 0.54, r.top + h * 0.36),
+          radius: w * 0.26,
+        ),
+      );
+    final kubahKanan = Path()
+      ..addOval(
+        Rect.fromCircle(
+          center: Offset(r.left + w * 0.74, r.top + h * 0.55),
+          radius: w * 0.17,
+        ),
+      );
+
+    var gabungan = Path.combine(PathOperation.union, dasar, kubahKiri);
+    gabungan = Path.combine(PathOperation.union, gabungan, kubahUtama);
+    gabungan = Path.combine(PathOperation.union, gabungan, kubahKanan);
+    return gabungan;
+  }
+
+  void _gambarAwan(
+    Canvas canvas,
+    Rect kotak, {
+    bool mendung = false,
+    bool bayangBelakang = false,
+  }) {
+    final jalur = _bentukAwan(kotak);
+    final warna = bayangBelakang
+        ? const [AppColors.cuacaAwanMendungGelap, AppColors.cuacaAwanBelakang]
+        : (mendung
+              ? const [
+                  AppColors.cuacaAwanMendungTerang,
+                  AppColors.cuacaAwanMendungGelap,
+                ]
+              : const [AppColors.cuacaAwanTerang, AppColors.cuacaAwanBayang]);
+
+    final kuas = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: warna,
+      ).createShader(kotak);
+    canvas.drawPath(jalur, kuas);
+  }
+
+  void _gambarMatahari(Canvas canvas, Offset pusat, double radius) {
+    final kuasSinar = Paint()
+      ..color = AppColors.cuacaMatahariTerang
+      ..style = PaintingStyle.fill;
+
+    for (var i = 0; i < 8; i++) {
+      final sudut = i * math.pi / 4;
+      final arahX = math.cos(sudut);
+      final arahY = math.sin(sudut);
+      final tegakX = -arahY;
+      final tegakY = arahX;
+
+      final pangkal = radius * 1.18;
+      final ujung = radius * 1.56;
+      final lebarSetengah = radius * 0.22;
+
+      final p1 = Offset(
+        pusat.dx + arahX * ujung,
+        pusat.dy + arahY * ujung,
+      );
+      final p2 = Offset(
+        pusat.dx + arahX * pangkal + tegakX * lebarSetengah,
+        pusat.dy + arahY * pangkal + tegakY * lebarSetengah,
+      );
+      final p3 = Offset(
+        pusat.dx + arahX * pangkal - tegakX * lebarSetengah,
+        pusat.dy + arahY * pangkal - tegakY * lebarSetengah,
+      );
+      final segitiga = Path()
+        ..moveTo(p1.dx, p1.dy)
+        ..lineTo(p2.dx, p2.dy)
+        ..lineTo(p3.dx, p3.dy)
+        ..close();
+      canvas.drawPath(segitiga, kuasSinar);
+    }
+
+    final kotakInti = Rect.fromCircle(center: pusat, radius: radius);
+    final kuasInti = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [AppColors.cuacaMatahariTerang, AppColors.cuacaMatahariInti],
+      ).createShader(kotakInti);
+    canvas.drawCircle(pusat, radius, kuasInti);
+  }
+
+  void _gambarBulan(
+    Canvas canvas,
+    Offset pusat,
+    double radius, {
+    bool denganBintang = false,
+  }) {
+    final luar = Path()..addOval(Rect.fromCircle(center: pusat, radius: radius));
+    final pemotong = Path()
+      ..addOval(
+        Rect.fromCircle(
+          center: pusat + Offset(radius * 0.44, -radius * 0.30),
+          radius: radius * 0.84,
+        ),
+      );
+    final sabit = Path.combine(PathOperation.difference, luar, pemotong);
+    final kotak = Rect.fromCircle(center: pusat, radius: radius);
+    final kuasBulan = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [AppColors.cuacaBulanTerang, AppColors.cuacaBulanInti],
+      ).createShader(kotak);
+    canvas.drawPath(sabit, kuasBulan);
+
+    if (denganBintang) {
+      final b = pusat + Offset(radius * 0.56, -radius * 0.34);
+      final rLuar = radius * 0.32;
+      final rDalam = radius * 0.11;
+      final bintang = Path();
       for (var i = 0; i < 8; i++) {
-        final sudut = (progres * math.pi * 2) + (i * math.pi / 4);
-        final r1 = 52.0;
-        final r2 = 68.0;
-        canvas.drawLine(
-          pusat + Offset(math.cos(sudut) * r1, math.sin(sudut) * r1),
-          pusat + Offset(math.cos(sudut) * r2, math.sin(sudut) * r2),
-          kuasSinar,
+        final r = i.isEven ? rLuar : rDalam;
+        final sdt = (i * math.pi / 4) - math.pi / 2;
+        final x = b.dx + math.cos(sdt) * r;
+        final y = b.dy + math.sin(sdt) * r;
+        if (i == 0) {
+          bintang.moveTo(x, y);
+        } else {
+          bintang.lineTo(x, y);
+        }
+      }
+      bintang.close();
+      canvas.drawPath(
+        bintang,
+        Paint()..color = AppColors.cuacaMatahariTerang,
+      );
+    }
+  }
+
+  void _gambarGarisHujan(
+    Canvas canvas,
+    List<Offset> titikAtas, {
+    double panjang = 7.0,
+    double tebal = 2.6,
+  }) {
+    final kuas = Paint()
+      ..color = AppColors.cuacaTetesTerang
+      ..strokeWidth = tebal
+      ..strokeCap = StrokeCap.round;
+    for (final p in titikAtas) {
+      canvas.drawLine(p, p + Offset(-panjang * 0.42, panjang), kuas);
+    }
+  }
+
+  void _gambarButirGerimis(Canvas canvas, List<Offset> titik, double radius) {
+    for (final p in titik) {
+      final r = Rect.fromCircle(center: p, radius: radius);
+      canvas.drawCircle(
+        p,
+        radius,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [AppColors.cuacaTetesTerang, AppColors.cuacaTetesInti],
+          ).createShader(r),
+      );
+    }
+  }
+
+  void _gambarAngin(Canvas canvas, double s) {
+    final kuas = Paint()
+      ..color = AppColors.cuacaTetesTerang
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.042
+      ..strokeCap = StrokeCap.round;
+
+    final a1 = Path()
+      ..moveTo(s * 0.18, s * 0.72)
+      ..lineTo(s * 0.74, s * 0.72)
+      ..arcToPoint(
+        Offset(s * 0.74, s * 0.61),
+        radius: Radius.circular(s * 0.055),
+        clockwise: false,
+      );
+    final a2 = Path()
+      ..moveTo(s * 0.28, s * 0.82)
+      ..lineTo(s * 0.64, s * 0.82)
+      ..arcToPoint(
+        Offset(s * 0.64, s * 0.92),
+        radius: Radius.circular(s * 0.05),
+      );
+    canvas.drawPath(a1, kuas);
+    canvas.drawPath(a2, kuas);
+  }
+
+  void _gambarPetir(Canvas canvas, double s) {
+    final p = Path()
+      ..moveTo(s * 0.51, s * 0.56)
+      ..lineTo(s * 0.41, s * 0.74)
+      ..lineTo(s * 0.50, s * 0.74)
+      ..lineTo(s * 0.45, s * 0.93)
+      ..lineTo(s * 0.62, s * 0.70)
+      ..lineTo(s * 0.52, s * 0.70)
+      ..close();
+    final kotak = Rect.fromLTWH(s * 0.40, s * 0.56, s * 0.24, s * 0.38);
+    canvas.drawPath(
+      p,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [AppColors.cuacaPetirTerang, AppColors.cuacaPetirInti],
+        ).createShader(kotak),
+    );
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+
+    switch (kategori) {
+      case 'cerah':
+        if (siang) {
+          _gambarMatahari(canvas, Offset(s * 0.50, s * 0.50), s * 0.24);
+        } else {
+          _gambarBulan(
+            canvas,
+            Offset(s * 0.47, s * 0.52),
+            s * 0.30,
+            denganBintang: true,
+          );
+        }
+      case 'cerah_berawan':
+        if (siang) {
+          _gambarMatahari(canvas, Offset(s * 0.31, s * 0.34), s * 0.18);
+          _gambarAwan(
+            canvas,
+            Rect.fromLTWH(s * 0.12, s * 0.28, s * 0.80, s * 0.54),
+          );
+        } else {
+          _gambarBulan(canvas, Offset(s * 0.68, s * 0.33), s * 0.19);
+          _gambarAwan(
+            canvas,
+            Rect.fromLTWH(s * 0.08, s * 0.28, s * 0.80, s * 0.54),
+          );
+        }
+      case 'kabut':
+        _gambarAwan(
+          canvas,
+          Rect.fromLTWH(s * 0.10, s * 0.14, s * 0.80, s * 0.50),
         );
-      }
-      return;
-    }
-
-    // Awan lembut melayang pelan di latar atas kartu (untuk berawan maupun hujan).
-    final kuasAwan = Paint()
-      ..color = AppColors.permukaan.withValues(alpha: hujan ? 0.18 : 0.22);
-    for (var i = 0; i < 3; i++) {
-      final kecepatan = (i + 1) * 0.33;
-      final geser = ((progres * kecepatan) + i * 0.37) % 1.0;
-      final cx = -40 + geser * (size.width + 80);
-      final cy = 18.0 + i * 18.0;
-      final r = 22.0 - i * 3.0;
-      canvas.drawCircle(Offset(cx, cy), r, kuasAwan);
-      canvas.drawCircle(Offset(cx + r * 0.85, cy + 3), r * 0.8, kuasAwan);
-      canvas.drawCircle(Offset(cx - r * 0.8, cy + 4), r * 0.72, kuasAwan);
-    }
-
-    if (hujan) {
-      final kuasRintik = Paint()
-        ..color = AppColors.permukaan.withValues(alpha: 0.34)
-        ..strokeWidth = kategori == 'hujan_lebat' || kategori == 'petir'
-            ? 2.0
-            : 1.6
-        ..strokeCap = StrokeCap.round;
-      const jumlahRintik = 18;
-      for (var i = 0; i < jumlahRintik; i++) {
-        final fraksiX = ((i * 0.173) + 0.05) % 1.0;
-        final faseY = (progres * 2.0 + (i * 0.137)) % 1.0;
-        final x = fraksiX * size.width;
-        final y = faseY * (size.height + 24) - 12;
-        canvas.drawLine(Offset(x, y), Offset(x - 5, y + 13), kuasRintik);
-      }
+        _gambarAngin(canvas, s);
+      case 'gerimis':
+        _gambarAwan(
+          canvas,
+          Rect.fromLTWH(s * 0.10, s * 0.14, s * 0.80, s * 0.52),
+        );
+        _gambarButirGerimis(
+          canvas,
+          [
+            Offset(s * 0.33, s * 0.79),
+            Offset(s * 0.50, s * 0.81),
+            Offset(s * 0.67, s * 0.79),
+          ],
+          s * 0.048,
+        );
+      case 'hujan':
+        if (siang) {
+          _gambarMatahari(canvas, Offset(s * 0.29, s * 0.27), s * 0.16);
+        } else {
+          _gambarBulan(canvas, Offset(s * 0.70, s * 0.26), s * 0.17);
+        }
+        _gambarAwan(
+          canvas,
+          Rect.fromLTWH(s * 0.10, s * 0.20, s * 0.80, s * 0.48),
+        );
+        _gambarGarisHujan(
+          canvas,
+          [
+            Offset(s * 0.36, s * 0.73),
+            Offset(s * 0.51, s * 0.73),
+            Offset(s * 0.66, s * 0.73),
+          ],
+          panjang: s * 0.15,
+          tebal: s * 0.052,
+        );
+      case 'hujan_lebat':
+        _gambarAwan(
+          canvas,
+          Rect.fromLTWH(s * 0.09, s * 0.12, s * 0.82, s * 0.50),
+          mendung: true,
+        );
+        _gambarGarisHujan(
+          canvas,
+          [
+            Offset(s * 0.29, s * 0.67),
+            Offset(s * 0.43, s * 0.67),
+            Offset(s * 0.57, s * 0.67),
+            Offset(s * 0.71, s * 0.67),
+            Offset(s * 0.25, s * 0.82),
+            Offset(s * 0.39, s * 0.82),
+            Offset(s * 0.53, s * 0.82),
+            Offset(s * 0.67, s * 0.82),
+          ],
+          panjang: s * 0.11,
+          tebal: s * 0.046,
+        );
+      case 'petir':
+        _gambarAwan(
+          canvas,
+          Rect.fromLTWH(s * 0.09, s * 0.11, s * 0.82, s * 0.49),
+          mendung: true,
+        );
+        _gambarGarisHujan(
+          canvas,
+          [
+            Offset(s * 0.27, s * 0.68),
+            Offset(s * 0.36, s * 0.68),
+            Offset(s * 0.67, s * 0.68),
+            Offset(s * 0.76, s * 0.68),
+          ],
+          panjang: s * 0.12,
+          tebal: s * 0.044,
+        );
+        _gambarPetir(canvas, s);
+      default:
+        if (berangin) {
+          _gambarAwan(
+            canvas,
+            Rect.fromLTWH(s * 0.10, s * 0.14, s * 0.80, s * 0.50),
+          );
+          _gambarAngin(canvas, s);
+        } else {
+          _gambarAwan(
+            canvas,
+            Rect.fromLTWH(s * 0.06, s * 0.18, s * 0.68, s * 0.46),
+            bayangBelakang: true,
+          );
+          _gambarAwan(
+            canvas,
+            Rect.fromLTWH(s * 0.20, s * 0.30, s * 0.74, s * 0.50),
+            mendung: true,
+          );
+        }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _PelukisLatarCuaca lama) =>
-      lama.kategori != kategori || lama.progres != progres;
+  bool shouldRepaint(covariant _PelukisIkonCuacaIlustrasi lama) =>
+      lama.kategori != kategori ||
+      lama.siang != siang ||
+      lama.berangin != berangin;
 }
 
 class _SheetInfoCuacaK3 extends StatelessWidget {

@@ -23,11 +23,27 @@ abstract final class AppColors {
   static const Color unguBrandTerang = Color(0xFF473796);
   static const Color unguBrandAksen = Color(0xFF6C56D9);
   static const Color unguBrandLembut = Color(0xFFF5F3FC);
+  static const Color unguPodCuaca = Color(0xFF241B59);
   static const Color heroKaca = Color(0x24FFFFFF);
   static const Color heroGaris = Color(0x3DFFFFFF);
   static const Color cuacaCerah = Color(0xFFFBBF24);
   static const Color cuacaHujan = Color(0xFF7DD3FC);
   static const Color cuacaBahaya = Color(0xFFFCA5A5);
+
+  // Palet ilustrasi ikon cuaca bergaya lembut (gradasi matahari, bulan, awan, hujan, petir)
+  static const Color cuacaMatahariTerang = Color(0xFFFFE066);
+  static const Color cuacaMatahariInti = Color(0xFFFFA900);
+  static const Color cuacaBulanTerang = Color(0xFFD6EEFF);
+  static const Color cuacaBulanInti = Color(0xFF7CB4FA);
+  static const Color cuacaAwanTerang = Color(0xFFFFFFFF);
+  static const Color cuacaAwanBayang = Color(0xFFCFE3F8);
+  static const Color cuacaAwanMendungTerang = Color(0xFFDCE4EF);
+  static const Color cuacaAwanMendungGelap = Color(0xFF8B9EB7);
+  static const Color cuacaAwanBelakang = Color(0xFF6E829E);
+  static const Color cuacaTetesTerang = Color(0xFFA5D8FF);
+  static const Color cuacaTetesInti = Color(0xFF54A4F8);
+  static const Color cuacaPetirTerang = Color(0xFFFFDF5D);
+  static const Color cuacaPetirInti = Color(0xFFF59E0B);
   static const Color googleTeks = Color(0xFF1F1F1F);
   static const Color googleGaris = Color(0xFFD0D5DD);
 

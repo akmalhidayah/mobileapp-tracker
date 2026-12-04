@@ -15,6 +15,8 @@ void main() {
       (AppColors.unguBrand, AppColors.permukaan),
       (AppColors.googleTeks, AppColors.permukaan),
       (AppColors.teksTerbalikSekunder, AppColors.unguBrandTua),
+      (AppColors.teksTerbalik, AppColors.unguPodCuaca),
+      (AppColors.teksTerbalikSekunder, AppColors.unguPodCuaca),
       (AppColors.teksTerbalikSekunder, AppColors.gelap),
       (AppColors.oranyeSubteks, AppColors.aksen),
       (AppColors.aksenTeks, AppColors.oranyePodCuaca),
