@@ -1,17 +1,24 @@
 package com.tonasa.tracker.aplikasi_supir
 
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.tonasa.tracker.aplikasi_supir.lokasi.DataSesiLokal
@@ -30,7 +37,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var penyimpanan: PenyimpananPelacakanSqlite
     private lateinit var pengelolaIzin: PengelolaIzinPerangkat
     private var layarKunciKeamanan: View? = null
-    private var dialogKeamanan: AlertDialog? = null
+    private var dialogKeamanan: Dialog? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -94,6 +101,11 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        dialogKeamanan?.takeIf { it.isShowing }?.let(::sesuaikanUkuranDialog)
+    }
+
     override fun onDestroy() {
         runCatching { dialogKeamanan?.dismiss() }
         dialogKeamanan = null
@@ -150,84 +162,247 @@ class MainActivity : FlutterActivity() {
         if (layarKunciKeamanan?.parent != null) return
 
         val kepadatan = resources.displayMetrics.density
-        fun dp(nilai: Int): Int = (nilai * kepadatan).toInt()
-
-        val wadah = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#0F172A"))
-            setPadding(dp(32), dp(32), dp(32), dp(32))
+        val perisai = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#15191E"))
             isClickable = true
             isFocusable = true
-            elevation = dp(24).toFloat()
+            elevation = 24f * kepadatan
         }
 
-        val ikon = ImageView(this).apply {
-            setImageResource(android.R.drawable.ic_lock_idle_lock)
-            setColorFilter(Color.parseColor("#F59E0B"))
-            layoutParams = LinearLayout.LayoutParams(dp(56), dp(56)).apply {
-                bottomMargin = dp(16)
-            }
-        }
-
-        val judul = TextView(this).apply {
-            text = "Akses Aplikasi Dikunci"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-        }
-
-        val subjudul = TextView(this).apply {
-            text = "Nonaktifkan fitur Opsi Pengembang pada Pengaturan HP untuk menggunakan Tracker Clinker Tonasa."
-            setTextColor(Color.parseColor("#CBD5E1"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                topMargin = dp(8)
-            }
-        }
-
-        wadah.addView(ikon)
-        wadah.addView(judul)
-        wadah.addView(subjudul)
         akar.addView(
-            wadah,
+            perisai,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT,
             )
         )
-        layarKunciKeamanan = wadah
+        layarKunciKeamanan = perisai
     }
 
     private fun tampilkanDialogKeamananNative() {
         if (isFinishing || isDestroyed) return
-        if (dialogKeamanan?.isShowing == true) return
+        if (dialogKeamanan?.isShowing == true) {
+            sesuaikanUkuranDialog(dialogKeamanan!!)
+            return
+        }
 
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Opsi Pengembang Aktif")
-            .setMessage(
-                "Demi keaslian lokasi operasional Tracker Clinker Tonasa, aplikasi tidak dapat digunakan selama fitur Opsi Pengembang (Developer Options) menyala.\n\nMatikan Opsi Pengembang sekarang untuk masuk ke aplikasi."
-            )
-            .setCancelable(false)
-            .setPositiveButton("Matikan Sekarang", null)
-            .setNegativeButton("Keluar", null)
-            .create()
+        val kepadatan = resources.displayMetrics.density
+        fun dp(nilai: Number): Int = (nilai.toFloat() * kepadatan).toInt()
+        fun dpF(nilai: Number): Float = nilai.toFloat() * kepadatan
 
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setCancelable(false)
         dialog.setCanceledOnTouchOutside(false)
-        dialog.show()
 
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
-            PengelolaIzinPerangkat.bukaHalamanOpsiPengembang(this, this)
+        val kartuLatar = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dpF(24)
+            setColor(Color.WHITE)
+            setStroke(maxOf(1, dp(1)), Color.parseColor("#E4E7EB"))
         }
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setOnClickListener {
-            finishAffinity()
+
+        val kartu = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = kartuLatar
+            setPadding(dp(24), dp(26), dp(24), dp(22))
+            elevation = dpF(16)
         }
+
+        // Lencana bulat ikon perisai kunci
+        val lingkaranIkon = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#FDECEA"))
+                setStroke(maxOf(1, dp(1)), Color.parseColor("#F8C9C4"))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(58), dp(58)).apply {
+                bottomMargin = dp(14)
+            }
+        }
+        val ikonPerisai = ImageView(this).apply {
+            setImageResource(R.drawable.ic_perisai_kunci)
+            layoutParams = FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER)
+        }
+        lingkaranIkon.addView(ikonPerisai)
+
+        // Chip label atas
+        val chipLabel = TextView(this).apply {
+            text = "KEAMANAN PERANGKAT"
+            setTextColor(Color.parseColor("#B42318"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            letterSpacing = 0.08f
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpF(999)
+                setColor(Color.parseColor("#FDECEA"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                bottomMargin = dp(10)
+            }
+        }
+
+        // Judul utama
+        val teksJudul = TextView(this).apply {
+            text = "Opsi Pengembang Aktif"
+            setTextColor(Color.parseColor("#15191E"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19.5f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                bottomMargin = dp(8)
+            }
+        }
+
+        // Penjelasan utama
+        val teksIsi = TextView(this).apply {
+            text = "Demi menjaga keaslian lokasi operasional Tracker Clinker Tonasa, akses aplikasi dikunci selama fitur Opsi Pengembang menyala."
+            setTextColor(Color.parseColor("#5B636D"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setLineSpacing(0f, 1.35f)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                bottomMargin = dp(14)
+            }
+        }
+
+        // Kotak petunjuk langkah singkat (selaras token aksenLembut aplikasi)
+        val kotakPetunjuk = TextView(this).apply {
+            text = "Ketuk tombol di bawah untuk membuka Pengaturan HP, lalu matikan sakelar Opsi Pengembang."
+            setTextColor(Color.parseColor("#854500"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.8f)
+            setLineSpacing(0f, 1.3f)
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dpF(12)
+                setColor(Color.parseColor("#FFF3DF"))
+                setStroke(maxOf(1, dp(1)), Color.parseColor("#F5D69B"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                bottomMargin = dp(20)
+            }
+        }
+
+        // Tombol utama: Matikan Opsi Pengembang (Aksen Tonasa #F29A00)
+        val latarUtama = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dpF(14)
+            setColor(Color.parseColor("#F29A00"))
+        }
+        val tombolUtama = TextView(this).apply {
+            text = "Matikan Opsi Pengembang"
+            setTextColor(Color.parseColor("#15191E"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.8f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            minHeight = dp(48)
+            setPadding(dp(16), dp(13), dp(16), dp(13))
+            isClickable = true
+            isFocusable = true
+            background = RippleDrawable(
+                ColorStateList.valueOf(Color.parseColor("#2615191E")),
+                latarUtama,
+                null,
+            )
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                bottomMargin = dp(10)
+            }
+            setOnClickListener {
+                PengelolaIzinPerangkat.bukaHalamanOpsiPengembang(this@MainActivity, this@MainActivity)
+            }
+        }
+
+        // Tombol sekunder: Keluar Aplikasi
+        val latarKeluar = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dpF(14)
+            setColor(Color.WHITE)
+            setStroke(maxOf(1, dp(1.2f)), Color.parseColor("#E4E7EB"))
+        }
+        val tombolKeluar = TextView(this).apply {
+            text = "Keluar Aplikasi"
+            setTextColor(Color.parseColor("#5B636D"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.2f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            gravity = Gravity.CENTER
+            minHeight = dp(46)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            isClickable = true
+            isFocusable = true
+            background = RippleDrawable(
+                ColorStateList.valueOf(Color.parseColor("#1415191E")),
+                latarKeluar,
+                null,
+            )
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+            setOnClickListener {
+                finishAffinity()
+            }
+        }
+
+        kartu.addView(lingkaranIkon)
+        kartu.addView(chipLabel)
+        kartu.addView(teksJudul)
+        kartu.addView(teksIsi)
+        kartu.addView(kotakPetunjuk)
+        kartu.addView(tombolUtama)
+        kartu.addView(tombolKeluar)
+
+        val pembungkus = ScrollView(this).apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(
+                kartu,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                )
+            )
+        }
+
+        dialog.setContentView(pembungkus)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(0.45f)
+            setGravity(Gravity.CENTER)
+        }
+        dialog.show()
+        sesuaikanUkuranDialog(dialog)
         dialogKeamanan = dialog
+    }
+
+    private fun sesuaikanUkuranDialog(dialog: Dialog) {
+        val dm = resources.displayMetrics
+        val marginSampingPx = (48f * dm.density).toInt()
+        val maksLebarPx = (384f * dm.density).toInt()
+        val lebarTarget = minOf(dm.widthPixels - marginSampingPx, maksLebarPx)
+            .coerceAtLeast((280f * dm.density).toInt())
+        dialog.window?.setLayout(lebarTarget, WindowManager.LayoutParams.WRAP_CONTENT)
     }
 
     private fun pastikanLayananBerjalanBilaPerlu() {
