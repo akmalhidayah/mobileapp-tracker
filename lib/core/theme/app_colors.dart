@@ -11,6 +11,11 @@ abstract final class AppColors {
   static const Color oranyeMasuk = Color(0xFFF29A00);
   static const Color oranyeMasukLembut = Color(0xFFFFF3DF);
   static const Color oranyeMasukTeks = Color(0xFF854500);
+  static const Color oranyeHeroTerang = Color(0xFFFFAF24);
+  static const Color oranyeHeroDalam = Color(0xFFE38B00);
+  static const Color oranyeSubteks = Color(0xFF3B2000);
+  static const Color oranyePodCuaca = Color(0xFFFFFBF4);
+  static const Color oranyeGarisPod = Color(0xFFF3D299);
 
   // Identitas hero & panel masuk (selaras dengan dashboard Tracker Clinker Tonasa)
   static const Color unguBrandTua = Color(0xFF211952);

@@ -118,7 +118,7 @@ void main() {
     addTearDown(state.dispose);
     await tester.pumpWidget(AplikasiSupir(state: state));
     await tester.pumpAndSettle();
-    expect(find.text('Halo, Sopir Uji'), findsOneWidget);
+    expect(find.textContaining('Sopir Uji'), findsOneWidget);
     expect(find.text('UJI-51'), findsOneWidget);
     expect(find.text('Persetujuan'), findsNothing);
     final profil = find.byTooltip('Profil');
@@ -145,6 +145,6 @@ void main() {
     expect(find.text('Profil berhasil disimpan.'), findsOneWidget);
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
-    expect(find.text('Halo, Nama Baru'), findsOneWidget);
+    expect(find.textContaining('Nama Baru'), findsOneWidget);
   });
 }

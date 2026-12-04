@@ -411,5 +411,39 @@ class PengelolaIzinPerangkat(private val context: Context) {
             if (aplikasiDebuggable(context) && perangkatEmulator()) return false
             return true
         }
+
+        @Suppress("MissingPermission")
+        fun lokasiTerakhirAman(context: Context): Map<String, Double>? {
+            val izinFine = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            val izinCoarse = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!izinFine && !izinCoarse) return null
+
+            val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+            val penyedia = listOf(
+                LocationManager.GPS_PROVIDER,
+                LocationManager.NETWORK_PROVIDER,
+                LocationManager.PASSIVE_PROVIDER,
+            )
+            var terbaik: Location? = null
+            for (nama in penyedia) {
+                val lok = runCatching { lm.getLastKnownLocation(nama) }.getOrNull() ?: continue
+                if (lokasiDariMockProvider(context, lok)) continue
+                if (terbaik == null || lok.time > terbaik.time) {
+                    terbaik = lok
+                }
+            }
+            val hasil = terbaik ?: return null
+            if (!hasil.latitude.isFinite() || !hasil.longitude.isFinite()) return null
+            // Bulatkan ke ~1,1 km (2 desimal) khusus untuk prakiraan cuaca lokal tanpa merekam jejak presisi.
+            val latBulat = kotlin.math.round(hasil.latitude * 100.0) / 100.0
+            val lonBulat = kotlin.math.round(hasil.longitude * 100.0) / 100.0
+            return mapOf("lat" to latBulat, "lon" to lonBulat)
+        }
     }
 }

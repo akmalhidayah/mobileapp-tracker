@@ -150,26 +150,35 @@ class AppState extends ChangeNotifier {
   bool get sedangMuatCuaca => _sedangMuatCuaca;
 
   static const InfoCuacaRute _cuacaDemo = (
-    diperbarui: 'WITA',
-    tingkat: 'normal',
+    diperbarui: '16:30 WITA',
+    tingkat: 'waspada',
     pesanK3:
-        'Cuaca rute kondusif · Pastikan terpal bak clinker terkunci rapat sebelum jalan.',
+        'Jalur hauling basah · Jaga jarak pengereman aman & pastikan terpal bak clinker tertutup rapat.',
+    lokasiAnda: (
+      nama: 'Di Tambang Tonasa',
+      suhuC: 28,
+      kondisi: 'Hujan sedang',
+      kategori: 'hujan',
+      peluangHujan: 80,
+      anginKmh: 14,
+      siang: true,
+    ),
     muat: (
       nama: 'Tambang Tonasa',
-      suhuC: 30,
-      kondisi: 'Cerah berawan',
-      kategori: 'cerah_berawan',
-      peluangHujan: 20,
-      anginKmh: 11,
+      suhuC: 28,
+      kondisi: 'Hujan sedang',
+      kategori: 'hujan',
+      peluangHujan: 80,
+      anginKmh: 14,
       siang: true,
     ),
     bongkar: (
       nama: 'Dermaga Biringkassi',
-      suhuC: 31,
+      suhuC: 30,
       kondisi: 'Berawan',
       kategori: 'berawan',
-      peluangHujan: 25,
-      anginKmh: 16,
+      peluangHujan: 45,
+      anginKmh: 18,
       siang: true,
     ),
   );
@@ -184,7 +193,8 @@ class AppState extends ChangeNotifier {
       return;
     }
     final api = _api;
-    if (api == null || _perangkat == null || !sudahMasuk) return;
+    final perangkat = _perangkat;
+    if (api == null || perangkat == null || !sudahMasuk) return;
     final kini = DateTime.now();
     if (!paksa &&
         _cuacaRute != null &&
@@ -195,7 +205,12 @@ class AppState extends ChangeNotifier {
     _sedangMuatCuaca = true;
     _beriTahu();
     try {
-      final hasil = await api.ambilCuacaRute();
+      final koordinat = await perangkat.lokasiCuaca();
+      if (_dibuang) return;
+      final hasil = await api.ambilCuacaRute(
+        lat: koordinat?.lat,
+        lon: koordinat?.lon,
+      );
       if (_dibuang) return;
       if (hasil != null) {
         _cuacaRute = hasil;

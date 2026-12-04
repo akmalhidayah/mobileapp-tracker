@@ -16,6 +16,8 @@ void main() {
       (AppColors.googleTeks, AppColors.permukaan),
       (AppColors.teksTerbalikSekunder, AppColors.unguBrandTua),
       (AppColors.teksTerbalikSekunder, AppColors.gelap),
+      (AppColors.oranyeSubteks, AppColors.aksen),
+      (AppColors.aksenTeks, AppColors.oranyePodCuaca),
     ]) {
       final l = [pasangan.$1.computeLuminance(), pasangan.$2.computeLuminance()]
         ..sort();

@@ -87,6 +87,9 @@ class MainActivity : FlutterActivity() {
                     val berhasil = PengelolaIzinPerangkat.bukaUrlUnduhanAman(this, this, url)
                     result.success(berhasil)
                 }
+                "lokasiCuaca" -> {
+                    result.success(PengelolaIzinPerangkat.lokasiTerakhirAman(this))
+                }
                 else -> result.notImplemented()
             }
         }

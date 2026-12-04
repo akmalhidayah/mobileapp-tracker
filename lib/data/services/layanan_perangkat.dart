@@ -14,6 +14,7 @@ abstract interface class LayananPerangkat {
   Future<Map<PengaturanHp, bool>> aturKesiapan(PengaturanHp pengaturan);
   Future<StatusPerangkatLengkap> bukaOpsiPengembang();
   Future<bool> bukaUrlUnduhan(String url);
+  Future<({double lat, double lon})?> lokasiCuaca();
   Future<Map<PengaturanHp, bool>> resetKesiapan();
 }
 
@@ -71,6 +72,25 @@ class AndroidLayananPerangkat implements LayananPerangkat {
       return hasil == true;
     } on MissingPluginException {
       return false;
+    }
+  }
+
+  @override
+  Future<({double lat, double lon})?> lokasiCuaca() async {
+    try {
+      final mentah = await _kanal.invokeMapMethod<String, Object?>(
+        'lokasiCuaca',
+      );
+      final lat = (mentah?['lat'] as num?)?.toDouble();
+      final lon = (mentah?['lon'] as num?)?.toDouble();
+      if (lat == null || lon == null || !lat.isFinite || !lon.isFinite) {
+        return null;
+      }
+      return (lat: lat, lon: lon);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
     }
   }
 

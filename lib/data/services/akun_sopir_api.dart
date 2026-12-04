@@ -39,8 +39,8 @@ typedef HasilKirimTitik = ({
 
 // Naikkan bersama versi kebijakan Django saat teks persetujuan berubah.
 const versiPersetujuanSopir = 1;
-const versiAplikasiSaatIni = '1.0.7';
-const buildAplikasiSaatIni = 9;
+const versiAplikasiSaatIni = '1.0.8';
+const buildAplikasiSaatIni = 10;
 
 typedef InfoPembaruanAplikasi = ({
   String versi,
@@ -63,6 +63,7 @@ typedef InfoCuacaRute = ({
   String diperbarui,
   String tingkat,
   String pesanK3,
+  TitikCuaca lokasiAnda,
   TitikCuaca muat,
   TitikCuaca bongkar,
 });
@@ -570,10 +571,13 @@ class AkunSopirApi {
     }
   }
 
-  Future<InfoCuacaRute?> ambilCuacaRute() async {
+  Future<InfoCuacaRute?> ambilCuacaRute({double? lat, double? lon}) async {
     if (_token == null) return null;
     try {
-      final respons = await _kirim('weather', token: _token);
+      final tujuan = (lat != null && lon != null && lat.isFinite && lon.isFinite)
+          ? '/api/v1/driver/weather/?lat=${lat.toStringAsFixed(2)}&lon=${lon.toStringAsFixed(2)}'
+          : 'weather';
+      final respons = await _kirim(tujuan, token: _token);
       if (respons.statusCode != 200) return null;
       final objek = jsonDecode(utf8.decode(respons.bodyBytes));
       if (objek is! Map<String, dynamic> || objek['tersedia'] != true) {
@@ -582,10 +586,12 @@ class AkunSopirApi {
       final muat = _uraiTitikCuaca(objek['muat']);
       final bongkar = _uraiTitikCuaca(objek['bongkar']);
       if (muat == null || bongkar == null) return null;
+      final lokasiAnda = _uraiTitikCuaca(objek['lokasi_anda']) ?? muat;
       return (
         diperbarui: (objek['diperbarui'] as String?)?.trim() ?? '',
         tingkat: (objek['tingkat'] as String?)?.trim() ?? 'normal',
         pesanK3: (objek['pesan_k3'] as String?)?.trim() ?? '',
+        lokasiAnda: lokasiAnda,
         muat: muat,
         bongkar: bongkar,
       );

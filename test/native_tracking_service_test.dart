@@ -983,6 +983,9 @@ void main() {
             urlDibuka = arg['url'] as String?;
             return true;
           }
+          if (call.method == 'lokasiCuaca') {
+            return {'lat': -4.80, 'lon': 119.51};
+          }
           return null;
         });
 
@@ -1053,6 +1056,8 @@ void main() {
           return http.Response(jsonEncode(payloadVersi), 200);
         }
         if (req.url.path == '/api/v1/driver/weather/') {
+          expect(req.url.queryParameters['lat'], '-4.80');
+          expect(req.url.queryParameters['lon'], '119.51');
           return http.Response.bytes(
             utf8.encode(
               jsonEncode({
@@ -1061,6 +1066,15 @@ void main() {
                 'tingkat': 'waspada',
                 'pesan_k3':
                     'Jalur hauling basah · Pastikan terpal clinker rapat.',
+                'lokasi_anda': {
+                  'nama': 'Di Dermaga Biringkassi',
+                  'suhu_c': 30,
+                  'kondisi': 'Berawan',
+                  'kategori': 'berawan',
+                  'peluang_hujan': 40,
+                  'angin_kmh': 18,
+                  'siang': true,
+                },
                 'muat': {
                   'nama': 'Tambang Tonasa',
                   'suhu_c': 28,
@@ -1166,14 +1180,14 @@ void main() {
     // 2. Origin resmi (termasuk jika proxy mengembalikan http:// untuk host yang sama) diterima & dinormalisasi ke https://.
     payloadVersi = {
       'tersedia': true,
-      'versi': '1.0.8',
+      'versi': '1.0.9',
       'build': buildAplikasiSaatIni + 1,
       'ukuran': '24,8 MB',
       'url_unduh': 'http://tracker.dept-pmms.com/unduh/apk-sopir/',
     };
     await state.periksaPembaruanAplikasi();
     expect(state.pembaruanAplikasi, isNotNull);
-    expect(state.pembaruanAplikasi!.versi, '1.0.8');
+    expect(state.pembaruanAplikasi!.versi, '1.0.9');
     expect(await state.unduhPembaruanAplikasi(), isTrue);
     expect(urlDibuka, 'https://tracker.dept-pmms.com/unduh/apk-sopir/');
 
@@ -1181,6 +1195,8 @@ void main() {
     expect(await state.masuk(noHp: '081234567890', pin: '123456'), isTrue);
     await state.segarkanCuacaRute();
     expect(state.cuacaRute, isNotNull);
+    expect(state.cuacaRute!.lokasiAnda.nama, 'Di Dermaga Biringkassi');
+    expect(state.cuacaRute!.lokasiAnda.suhuC, 30);
     expect(state.cuacaRute!.muat.suhuC, 28);
     expect(state.cuacaRute!.bongkar.suhuC, 30);
     expect(state.cuacaRute!.tingkat, 'waspada');
