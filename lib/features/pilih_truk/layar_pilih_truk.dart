@@ -49,6 +49,7 @@ class _LayarPilihTrukState extends State<LayarPilihTruk> {
       judulVendorUtama: true,
       kembali: s.truk != null,
       children: [
+        const BannerPembaruanAplikasi(),
         Text('Truk yang Anda bawa', style: AppText.judul),
         const SizedBox(height: AppSpace.s16),
         KartuInfo(

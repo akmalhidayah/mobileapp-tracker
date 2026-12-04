@@ -239,15 +239,9 @@ class LayarKesiapan extends StatelessWidget {
                               : null,
                         ),
                       ],
-                      if (s.pembaruanAplikasi case final rilisBaru?) ...[
+                      if (s.pembaruanAplikasi != null) ...[
                         const SizedBox(height: AppSpace.s12),
-                        BannerPeringatan(
-                          'Versi baru aplikasi tersedia (v${rilisBaru.versi}${rilisBaru.ukuran.isNotEmpty ? ' · ${rilisBaru.ukuran}' : ''}).',
-                          aksiLabel: s.kesiapanAsli ? 'Unduh APK' : null,
-                          onAksi: s.kesiapanAsli
-                              ? () => s.unduhPembaruanAplikasi()
-                              : null,
-                        ),
+                        const BannerPembaruanAplikasi(),
                       ],
                       const SizedBox(height: AppSpace.s24),
                       Row(

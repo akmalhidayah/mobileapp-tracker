@@ -234,6 +234,7 @@ class _LayarPersetujuanState extends State<LayarPersetujuan> {
                   children: [
                     const _IlustrasiPrivasi(),
                     const SizedBox(height: AppSpace.s12),
+                    const BannerPembaruanAplikasi(),
                     Semantics(
                       header: true,
                       child: Text(

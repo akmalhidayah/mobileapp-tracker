@@ -139,6 +139,7 @@ class _LayarAwalState extends State<LayarAwal> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (!_loginTerbuka) const BannerPembaruanAplikasi(),
                           FilledButton(
                             onPressed: _loginTerbuka ? null : _bukaLogin,
                             style: FilledButton.styleFrom(

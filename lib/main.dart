@@ -81,7 +81,14 @@ class _AplikasiSupirState extends State<AplikasiSupir>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _pemulihan = state.perluPulihkanLogin ? state.pulihkanLogin() : null;
+    if (state.perluPulihkanLogin) {
+      _pemulihan = state.pulihkanLogin();
+    } else {
+      _pemulihan = null;
+      if (state.kesiapanAsli) {
+        unawaited(state.periksaPembaruanAplikasi());
+      }
+    }
   }
 
   @override

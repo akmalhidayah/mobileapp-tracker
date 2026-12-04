@@ -1130,13 +1130,13 @@ void main() {
     await state.periksaPembaruanAplikasi();
     expect(state.pembaruanAplikasi, isNull);
 
-    // 2. Origin resmi (https://tracker.dept-pmms.com) dengan build lebih baru diterima & dapat diunduh.
+    // 2. Origin resmi (termasuk jika proxy mengembalikan http:// untuk host yang sama) diterima & dinormalisasi ke https://.
     payloadVersi = {
       'tersedia': true,
       'versi': '1.0.6',
       'build': buildAplikasiSaatIni + 1,
       'ukuran': '24,8 MB',
-      'url_unduh': 'https://tracker.dept-pmms.com/unduh/apk-sopir/',
+      'url_unduh': 'http://tracker.dept-pmms.com/unduh/apk-sopir/',
     };
     await state.periksaPembaruanAplikasi();
     expect(state.pembaruanAplikasi, isNotNull);

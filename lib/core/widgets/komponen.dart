@@ -598,11 +598,13 @@ class BannerPeringatan extends StatelessWidget {
     super.key,
     this.bahaya = false,
     this.aksiLabel,
+    this.aksiIkon = Icons.settings_outlined,
     this.onAksi,
   });
   final String teks;
   final bool bahaya;
   final String? aksiLabel;
+  final IconData aksiIkon;
   final VoidCallback? onAksi;
   @override
   Widget build(BuildContext context) => KartuInfo(
@@ -642,7 +644,7 @@ class BannerPeringatan extends StatelessWidget {
                 minimumSize: const Size(0, AppUkuran.targetSentuh),
                 textStyle: AppText.kecilTebal,
               ),
-              icon: const Icon(Icons.settings_outlined, size: AppUkuran.ikonKecil),
+              icon: Icon(aksiIkon, size: AppUkuran.ikonKecil),
               label: Text(aksiLabel!),
             ),
           ),
@@ -650,6 +652,34 @@ class BannerPeringatan extends StatelessWidget {
       ],
     ),
   );
+}
+
+class BannerPembaruanAplikasi extends StatelessWidget {
+  const BannerPembaruanAplikasi({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final rilisBaru = s.pembaruanAplikasi;
+    if (rilisBaru == null) return const SizedBox.shrink();
+    final ukuran = rilisBaru.ukuran.isNotEmpty ? ' · ${rilisBaru.ukuran}' : '';
+    return BannerPeringatan(
+      'Pembaruan aplikasi tersedia (v${rilisBaru.versi}$ukuran). Perbarui aplikasi untuk mendapatkan fitur terbaru.',
+      aksiLabel: s.kesiapanAsli ? 'Unduh APK' : null,
+      aksiIkon: Icons.system_update_alt_rounded,
+      onAksi: s.kesiapanAsli
+          ? () async {
+              final ok = await s.unduhPembaruanAplikasi();
+              if (!ok && context.mounted) {
+                pesan(
+                  context,
+                  'Gagal membuka tautan otomatis. Buka ${rilisBaru.urlUnduh} di browser.',
+                );
+              }
+            }
+          : null,
+    );
+  }
 }
 
 class BarisRingkasan extends StatelessWidget {

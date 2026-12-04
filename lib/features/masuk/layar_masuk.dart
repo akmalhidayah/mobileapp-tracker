@@ -181,14 +181,7 @@ class _FormMasukState extends State<FormMasuk> {
                 style: AppText.kecil,
               ),
               const SizedBox(height: AppSpace.s24),
-              if (state.pembaruanAplikasi case final rilisBaru?)
-                BannerPeringatan(
-                  'Versi terbaru aplikasi tersedia (v${rilisBaru.versi}${rilisBaru.ukuran.isNotEmpty ? ' · ${rilisBaru.ukuran}' : ''}).',
-                  aksiLabel: state.kesiapanAsli ? 'Unduh APK' : null,
-                  onAksi: state.kesiapanAsli
-                      ? () => state.unduhPembaruanAplikasi()
-                      : null,
-                ),
+              const BannerPembaruanAplikasi(),
               if (!state.loginTersedia)
                 const BannerPeringatan(
                   'Server login belum dikonfigurasi. Hubungi admin.',

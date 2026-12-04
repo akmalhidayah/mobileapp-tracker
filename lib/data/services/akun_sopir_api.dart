@@ -516,8 +516,20 @@ class AkunSopirApi {
       final urlMentah = (objek['url_unduh'] as String?)?.trim() ?? '';
       if (versiServer.isEmpty || urlMentah.isEmpty) return null;
 
-      final uriUnduh = Uri.tryParse(urlMentah);
-      if (uriUnduh == null || !uriUnduh.hasAuthority) return null;
+      final uriMentah = Uri.tryParse(urlMentah);
+      if (uriMentah == null) return null;
+      var uriUnduh = uriMentah.hasAuthority
+          ? uriMentah
+          : alamat.resolveUri(uriMentah);
+      if (uriUnduh.scheme == 'http' &&
+          alamat.scheme == 'https' &&
+          uriUnduh.host.toLowerCase() == alamat.host.toLowerCase() &&
+          (!uriUnduh.hasPort || uriUnduh.port == 80)) {
+        uriUnduh = uriUnduh.replace(
+          scheme: 'https',
+          port: alamat.hasPort ? alamat.port : null,
+        );
+      }
       // Keamanan: hanya terima URL unduhan dari origin resmi server API yang sama.
       if (uriUnduh.origin != alamat.origin) return null;
       if (!kDebugMode && uriUnduh.scheme != 'https') return null;
