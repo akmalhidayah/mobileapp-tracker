@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app/nama_rute.dart';
+import '../core/utils/format.dart';
 import '../data/dummy/dummy_data.dart';
 import '../data/models/pengaturan_hp.dart';
 import '../data/models/area_kerja.dart';
@@ -13,10 +14,18 @@ import '../data/models/snapshot_sesi.dart';
 import '../data/models/supir.dart';
 import '../data/models/truk.dart';
 import '../data/services/akun_sopir_api.dart';
+import '../data/services/api_tracking_service.dart';
 import '../data/services/layanan_perangkat.dart';
 import '../data/services/login_google.dart';
 import '../data/services/native_tracking_service.dart';
 import '../data/services/tracking_service.dart';
+
+typedef RekapHarianSopir = ({
+  int jumlahSesi,
+  int totalRitase,
+  num estimasiTon,
+  Duration totalDurasi,
+});
 
 class AppState extends ChangeNotifier {
   AppState({
@@ -496,7 +505,7 @@ class AppState extends ChangeNotifier {
       !adaPenutupanBelumTerkonfirmasi &&
       !sibuk &&
       !_akunSibuk;
-  Future<bool> mulaiSesi() async {
+  Future<bool> mulaiSesi({bool p2hLayak = false}) async {
     if (!pelacakanTersedia) {
       pesanAkun =
           'Pelacakan lokasi operasional hanya tersedia pada aplikasi Android.';
@@ -530,6 +539,11 @@ class AppState extends ChangeNotifier {
         if (!terverifikasi || !_setuju || _dibuang) return false;
       }
       final truk = _truk!;
+      if (_layanan case final NativeTrackingService native) {
+        native.siapkanP2hBerikutnya(p2hLayak);
+      } else if (_layanan case final ApiTrackingService apiTrack) {
+        apiTrack.siapkanP2hBerikutnya(p2hLayak);
+      }
       await _layanan.mulai(nomorTruk: truk.nomor, trukId: truk.id);
       final dibuat = _layanan.terkini;
       final kunciAkun = _kunciAkunAktif;
@@ -603,6 +617,31 @@ class AppState extends ChangeNotifier {
 
   RingkasanSesi? get ringkasanTerakhir => riwayat.lastOrNull;
   int get pendingLama => riwayat.fold(0, (n, s) => n + s.pending);
+
+  RekapHarianSopir rekapHariIni({DateTime? sekarang}) {
+    final acuanWita = waktuWita(sekarang ?? DateTime.now());
+    var jumlahSesi = 0;
+    var totalRitase = 0;
+    num estimasiTon = 0;
+    var totalDetik = 0;
+    for (final s in riwayat) {
+      final mulaiWita = waktuWita(s.mulai);
+      if (mulaiWita.year == acuanWita.year &&
+          mulaiWita.month == acuanWita.month &&
+          mulaiWita.day == acuanWita.day) {
+        jumlahSesi += 1;
+        totalRitase += s.ritase;
+        estimasiTon += s.ritase * (s.truk.kapasitasTon ?? 30);
+        totalDetik += s.durasi.inSeconds;
+      }
+    }
+    return (
+      jumlahSesi: jumlahSesi,
+      totalRitase: totalRitase,
+      estimasiTon: estimasiTon,
+      totalDurasi: Duration(seconds: totalDetik),
+    );
+  }
   String get ruteSemestinya {
     if (!sudahMasuk) return NamaRute.masuk;
     if (sesiAktif) return NamaRute.sesi;

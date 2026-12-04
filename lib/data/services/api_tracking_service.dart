@@ -104,6 +104,11 @@ class ApiTrackingService implements TrackingService, KendaliSimulasi {
   String _sessionId = '';
   String _nomorTruk = '';
   String? _kendalaAktif;
+  bool _p2hBerikutnya = false;
+
+  void siapkanP2hBerikutnya(bool nilai) {
+    _p2hBerikutnya = nilai;
+  }
   DateTime _mulaiPada = DateTime.fromMillisecondsSinceEpoch(0);
   double _meter = 0;
   double _arah = 0;
@@ -354,6 +359,10 @@ class ApiTrackingService implements TrackingService, KendaliSimulasi {
       () => _AntreanSesi(sessionId: _sessionId, trukId: info.trukId),
     );
     _aktif = true;
+    if (_p2hBerikutnya) {
+      _p2hBerikutnya = false;
+      _catatKejadian('pre_trip_ok');
+    }
     _rekam(0);
     _periksaBateraiRendah();
     _pasangTimer();

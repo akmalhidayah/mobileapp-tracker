@@ -971,7 +971,9 @@ void main() {
     };
     String? urlDibuka;
     String? kendalaNative;
+    bool? p2hDiterima;
     Map<String, Object?>? sesiNative;
+    final riwayatNative = <Map<String, Object?>>[];
 
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(kanalPerangkat, (call) async {
@@ -991,34 +993,44 @@ void main() {
             case 'bersihkanKonteksAkun':
               return null;
             case 'ambilStatus':
-              return {'terkini': sesiNative, 'riwayat': const []};
+              return {'terkini': sesiNative, 'riwayat': riwayatNative};
             case 'mulaiShift':
               final arg = Map<String, Object?>.from(call.arguments as Map);
               kendalaNative = null;
+              p2hDiterima = arg['p2hLayak'] as bool?;
               sesiNative = {
                 'sessionId': arg['sessionId'],
                 'pengemudiId': arg['pengemudiId'],
                 'nomorTruk': arg['nomorTruk'],
                 'aktif': true,
                 'waktuMs': awal.millisecondsSinceEpoch,
-                'durasiDetik': 10,
+                'durasiDetik': 5400,
                 'status': 'kosong',
-                'ritase': 0,
+                'ritase': 3,
                 'belumTerkirim': 0,
-                'titikTerkirim': 1,
+                'titikTerkirim': 12,
                 'gpsAktif': true,
                 'izinLokasi': true,
                 'baterai': 90,
                 'sedangDicas': false,
                 'kendalaAktif': kendalaNative,
               };
-              return {'terkini': sesiNative, 'riwayat': const []};
+              return {'terkini': sesiNative, 'riwayat': riwayatNative};
+            case 'selesaiShift':
+              final selesai = {
+                ...?sesiNative,
+                'aktif': false,
+                'selesaiTerkonfirmasi': true,
+              };
+              sesiNative = selesai;
+              riwayatNative.add(selesai);
+              return {'terkini': sesiNative, 'riwayat': riwayatNative};
             case 'laporKendala':
               final arg = Map<String, Object?>.from(call.arguments as Map);
               final jenis = arg['jenis'] as String;
               kendalaNative = jenis == 'issue_resolved' ? null : jenis;
               sesiNative = {...?sesiNative, 'kendalaAktif': kendalaNative};
-              return {'terkini': sesiNative, 'riwayat': const []};
+              return {'terkini': sesiNative, 'riwayat': riwayatNative};
             default:
               return null;
           }
@@ -1132,9 +1144,10 @@ void main() {
     expect(await state.unduhPembaruanAplikasi(), isTrue);
     expect(urlDibuka, 'https://tracker.dept-pmms.com/unduh/apk-sopir/');
 
-    // 3. Lapor kendala lapangan menolak kode liar, mencatat kode resmi, dan membersihkan saat selesai.
+    // 3. Lapor kendala lapangan + P2H + rekap capaian harian WITA.
     expect(await state.masuk(noHp: '081234567890', pin: '123456'), isTrue);
-    expect(await state.mulaiSesi(), isTrue);
+    expect(await state.mulaiSesi(p2hLayak: true), isTrue);
+    expect(p2hDiterima, isTrue);
     expect(await state.laporKendala('kode_ilegal'), isFalse);
     expect(state.sesi!.kendalaAktif, isNull);
 
@@ -1144,5 +1157,17 @@ void main() {
 
     expect(await state.laporKendala('issue_resolved'), isTrue);
     expect(state.sesi!.kendalaAktif, isNull);
+
+    await state.selesaiSesi();
+    final rekapHariIni = state.rekapHariIni(sekarang: awal);
+    expect(rekapHariIni.jumlahSesi, 1);
+    expect(rekapHariIni.totalRitase, 3);
+    expect(rekapHariIni.estimasiTon, 90);
+    expect(rekapHariIni.totalDurasi, const Duration(minutes: 90));
+
+    final rekapBesok = state.rekapHariIni(
+      sekarang: awal.add(const Duration(days: 1)),
+    );
+    expect(rekapBesok.totalRitase, 0);
   });
 }

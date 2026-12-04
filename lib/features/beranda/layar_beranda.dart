@@ -3,10 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../app/nama_rute.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_space.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/theme/app_ukuran.dart';
+import '../../core/utils/format.dart';
 import '../../core/widgets/komponen.dart';
+import '../../state/app_state.dart';
 
 class LayarBeranda extends StatelessWidget {
   const LayarBeranda({super.key});
@@ -39,6 +42,37 @@ class LayarBeranda extends StatelessWidget {
       buka(context, NamaRute.masuk, ganti: true);
     } else if (state.pesanAkun case final teks?) {
       pesan(context, teks);
+    }
+  }
+
+  Future<void> _tekanMulai(BuildContext context) async {
+    final s = AppScope.baca(context);
+    var p2hLayak = false;
+    if (!s.loginDemo) {
+      final lanjut = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: AppColors.permukaan,
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadius.brLembarBawah,
+        ),
+        builder: (_) => _SheetCeklisP2h(nomorTruk: s.truk?.nomor ?? ''),
+      );
+      if (lanjut != true || !context.mounted) return;
+      p2hLayak = true;
+    }
+    final ok = await s.mulaiSesi(p2hLayak: p2hLayak);
+    if (!context.mounted) return;
+    if (ok) {
+      buka(context, NamaRute.sesi, ganti: true);
+    } else if (!s.sudahMasuk || !s.sudahSetuju || s.truk == null) {
+      buka(context, s.ruteSemestinya, ganti: true);
+    } else {
+      pesan(
+        context,
+        s.pesanAkun ?? 'Sesi belum dapat dimulai. Periksa kesiapan HP.',
+      );
     }
   }
 
@@ -137,6 +171,8 @@ class LayarBeranda extends StatelessWidget {
                   : null,
             ),
           ],
+          const SizedBox(height: AppSpace.s16),
+          _KartuCapaianHarian(rekap: s.rekapHariIni()),
         ] else
           const BannerPeringatan(
             'Pelacakan lokasi operasional hanya tersedia pada aplikasi Android. Akun dan penugasan nomor lambung Anda tetap aktif.',
@@ -161,25 +197,7 @@ class LayarBeranda extends StatelessWidget {
                 disabledBackgroundColor: AppColors.nonaktif,
                 disabledForegroundColor: AppColors.teksNonaktif,
               ),
-              onPressed: s.bolehMulai
-                  ? () async {
-                      final ok = await s.mulaiSesi();
-                      if (context.mounted) {
-                        if (ok) {
-                          buka(context, NamaRute.sesi, ganti: true);
-                        } else if (!s.sudahMasuk ||
-                            !s.sudahSetuju ||
-                            s.truk == null) {
-                          buka(context, s.ruteSemestinya, ganti: true);
-                        } else {
-                          pesan(
-                            context,
-                            s.pesanAkun ?? 'Sesi belum dapat dimulai. Periksa kesiapan HP.',
-                          );
-                        }
-                      }
-                    }
-                  : null,
+              onPressed: s.bolehMulai ? () => _tekanMulai(context) : null,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -236,4 +254,189 @@ class LayarBeranda extends StatelessWidget {
       ],
     );
   }
+}
+
+class _KartuCapaianHarian extends StatelessWidget {
+  const _KartuCapaianHarian({required this.rekap});
+  final RekapHarianSopir rekap;
+
+  static String _formatJamKerja(Duration durasi) {
+    final totalMenit = durasi.inMinutes < 0 ? 0 : durasi.inMinutes;
+    final jam = totalMenit ~/ 60;
+    final menit = totalMenit % 60;
+    if (jam == 0) return '$menit mnt';
+    return '$jam j ${menit.toString().padLeft(2, '0')} m';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tonBulat = rekap.estimasiTon == rekap.estimasiTon.round();
+    final teksTon = formatAngka(rekap.estimasiTon, desimal: tonBulat ? 0 : 1);
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.s16),
+      decoration: BoxDecoration(
+        color: AppColors.permukaan,
+        borderRadius: AppRadius.brKartu,
+        border: Border.all(color: AppColors.garis),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.fact_check_outlined,
+                size: AppUkuran.ikonKecil,
+                color: AppColors.aksenTeks,
+              ),
+              const SizedBox(width: AppSpace.s8),
+              Expanded(
+                child: Text('CAPAIAN HARI INI (WITA)', style: AppText.penanda),
+              ),
+              if (rekap.jumlahSesi > 0)
+                Text('${rekap.jumlahSesi} sesi', style: AppText.mikro),
+            ],
+          ),
+          const SizedBox(height: AppSpace.s12),
+          Row(
+            children: [
+              Expanded(
+                child: _KolomCapaian(
+                  nilai: '${rekap.totalRitase} ret',
+                  label: 'Ritase',
+                ),
+              ),
+              const SizedBox(width: AppSpace.s8),
+              Expanded(
+                child: _KolomCapaian(
+                  nilai: '$teksTon ton',
+                  label: 'Estimasi muatan',
+                ),
+              ),
+              const SizedBox(width: AppSpace.s8),
+              Expanded(
+                child: _KolomCapaian(
+                  nilai: _formatJamKerja(rekap.totalDurasi),
+                  label: 'Durasi kerja',
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KolomCapaian extends StatelessWidget {
+  const _KolomCapaian({required this.nilai, required this.label});
+  final String nilai;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpace.s8,
+      vertical: AppSpace.s8,
+    ),
+    decoration: const BoxDecoration(
+      color: AppColors.latar,
+      borderRadius: AppRadius.brKecil,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(nilai, style: AppText.label),
+        ),
+        const SizedBox(height: AppSpace.s4),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.mikro,
+        ),
+      ],
+    ),
+  );
+}
+
+class _SheetCeklisP2h extends StatefulWidget {
+  const _SheetCeklisP2h({required this.nomorTruk});
+  final String nomorTruk;
+
+  @override
+  State<_SheetCeklisP2h> createState() => _SheetCeklisP2hState();
+}
+
+class _SheetCeklisP2hState extends State<_SheetCeklisP2h> {
+  static const _poinP2h = [
+    'Rem utama, rem tangan & kemudi berfungsi baik',
+    'Tekanan ban & baut roda aman',
+    'Lampu utama, sein & klakson menyala',
+    'Bak dump & terpal penutup clinker siap',
+  ];
+
+  final List<bool> _centang = [true, true, true, true];
+
+  bool get _semuaAman => _centang.every((v) => v);
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.layar,
+        AppSpace.s16,
+        AppSpace.layar,
+        AppSpace.s24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: const BoxDecoration(
+                color: AppColors.garisKuat,
+                borderRadius: AppRadius.brChip,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.s16),
+          Text(
+            widget.nomorTruk.isEmpty
+                ? 'Cek Kesiapan Unit (P2H)'
+                : 'Cek Kesiapan Unit · ${widget.nomorTruk}',
+            style: AppText.subjudul,
+          ),
+          const SizedBox(height: AppSpace.s4),
+          Text(
+            'Pastikan 4 poin keselamatan K3 berikut layak sebelum memulai perjalanan:',
+            style: AppText.kecil,
+          ),
+          const SizedBox(height: AppSpace.s12),
+          for (var i = 0; i < _poinP2h.length; i++)
+            KotakCentang(
+              nilai: _centang[i],
+              teks: _poinP2h[i],
+              onChanged: (v) => setState(() => _centang[i] = v),
+            ),
+          const SizedBox(height: AppSpace.s8),
+          Tombol(
+            'Semua Aman · Mulai Jalan',
+            ikon: Icons.verified_user_outlined,
+            onTap: _semuaAman ? () => Navigator.pop(context, true) : null,
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+        ],
+      ),
+    ),
+  );
 }

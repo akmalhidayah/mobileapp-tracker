@@ -60,6 +60,11 @@ class NativeTrackingService implements TrackingService {
   List<SnapshotSesi> _riwayat = const [];
   int? _pengemudiIdAktif;
   bool _dibuang = false;
+  bool _p2hBerikutnya = false;
+
+  void siapkanP2hBerikutnya(bool nilai) {
+    _p2hBerikutnya = nilai;
+  }
 
   String get _apiUrl => api.alamat.toString();
   String get _apiOrigin => api.alamat.origin;
@@ -176,6 +181,8 @@ class NativeTrackingService implements TrackingService {
 
     final muatAktif = areaMuatAktif;
     final bongkarAktif = areaBongkarAktif;
+    final p2hLayak = _p2hBerikutnya;
+    _p2hBerikutnya = false;
 
     try {
       final hasil = await _kanalMetode.invokeMethod<Object?>('mulaiShift', {
@@ -186,6 +193,7 @@ class NativeTrackingService implements TrackingService {
         'mulaiMs': info.mulai.millisecondsSinceEpoch,
         'apiUrl': _apiUrl,
         'authToken': token,
+        'p2hLayak': p2hLayak,
         'rekamBergerakDetik': info.konfigurasi.rekamBergerakDetik,
         'rekamDiamDetik': info.konfigurasi.rekamDiamDetik,
         'uploadDetik': info.konfigurasi.uploadDetik,

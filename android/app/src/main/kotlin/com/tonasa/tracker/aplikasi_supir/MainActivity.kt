@@ -548,6 +548,9 @@ class MainActivity : FlutterActivity() {
                     areaOperasiJson = call.argument<String>("areaOperasiJson"),
                 )
                 penyimpanan.mulaiSesiBaru(sesiBaru)
+                if (call.argument<Boolean>("p2hLayak") == true) {
+                    penyimpanan.tambahKejadian(sessionId, mulaiMs, "pre_trip_ok")
+                }
                 val intentLayanan = Intent(this, LayananPelacakan::class.java).apply {
                     action = LayananPelacakan.AKSI_MULAI
                 }
