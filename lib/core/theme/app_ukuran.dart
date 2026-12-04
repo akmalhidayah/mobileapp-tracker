@@ -43,8 +43,8 @@ abstract final class AppUkuran {
   static const double headerVendor = 68;
 
   // Beranda
-  static const double tombolMulai = 208;
-  static const double cincinMulai = 10;
+  static const double tombolMulai = 168;
+  static const double cincinMulai = 8;
 
   // Ringkasan
   static const double lingkaranSelesai = 96;

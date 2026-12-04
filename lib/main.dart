@@ -97,6 +97,9 @@ class _AplikasiSupirState extends State<AplikasiSupir>
       if (state.kesiapanAsli) {
         unawaited(state.segarkanKesiapanPerangkat());
         unawaited(state.periksaPembaruanAplikasi());
+        if (state.sudahMasuk) {
+          unawaited(state.segarkanCuacaRute());
+        }
       }
       if (state.perluSinkronisasiLatar) {
         unawaited(state.cobaSinkronisasiLatar());

@@ -18,6 +18,11 @@ abstract final class AppColors {
   static const Color unguBrandTerang = Color(0xFF473796);
   static const Color unguBrandAksen = Color(0xFF6C56D9);
   static const Color unguBrandLembut = Color(0xFFF5F3FC);
+  static const Color heroKaca = Color(0x24FFFFFF);
+  static const Color heroGaris = Color(0x3DFFFFFF);
+  static const Color cuacaCerah = Color(0xFFFBBF24);
+  static const Color cuacaHujan = Color(0xFF7DD3FC);
+  static const Color cuacaBahaya = Color(0xFFFCA5A5);
   static const Color googleTeks = Color(0xFF1F1F1F);
   static const Color googleGaris = Color(0xFFD0D5DD);
 

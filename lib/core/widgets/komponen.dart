@@ -41,6 +41,7 @@ class Layar extends StatelessWidget {
     this.judulVendorUtama = false,
     this.tampilkanVendor = true,
     this.tampilkanIndikatorDemo = true,
+    this.padding = const EdgeInsets.all(AppSpace.layar),
   });
   final String? judul;
   final List<Widget> children;
@@ -52,6 +53,7 @@ class Layar extends StatelessWidget {
   final bool judulVendorUtama;
   final bool tampilkanVendor;
   final bool tampilkanIndikatorDemo;
+  final EdgeInsetsGeometry padding;
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
@@ -149,7 +151,7 @@ class Layar extends StatelessWidget {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(AppSpace.layar),
+          padding: padding,
           children: [
             ...children,
             if (tampilkanIndikatorDemo && state.loginDemo) ...[
@@ -415,56 +417,73 @@ class KartuTruk extends StatelessWidget {
   final String? namaVendor;
   @override
   Widget build(BuildContext context) => KartuInfo(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpace.s16,
+      AppSpace.s12,
+      AppSpace.s12,
+      AppSpace.s12,
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
+            Expanded(child: Text('TRUK ANDA', style: AppText.penanda)),
+            if (onGanti != null) TombolKecil('Ganti', onTap: onGanti),
+          ],
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('TRUK ANDA', style: AppText.penanda),
-                  const SizedBox(height: AppSpace.s4),
-                  Text(truk.nomor, style: AppText.judul),
-                  if (namaVendor != null)
+                  Text(truk.nomor, style: AppText.subjudulBesar),
+                  if (namaVendor != null) ...[
+                    const SizedBox(height: 2),
                     Text(
                       namaVendor!,
                       style: AppText.kecilTebal.copyWith(
                         color: AppColors.aksenTeks,
                       ),
                     ),
+                  ],
+                  const SizedBox(height: AppSpace.s8),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.local_shipping_outlined,
+                        size: AppUkuran.ikonKecil,
+                        color: AppColors.aksenTeks,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(truk.keterangan, style: AppText.kecil),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
-            if (onGanti != null) TombolKecil('Ganti', onTap: onGanti),
-          ],
-        ),
-        const SizedBox(height: AppSpace.s8),
-        Container(
-          width: double.infinity,
-          decoration: const BoxDecoration(
-            borderRadius: AppRadius.brKartu,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppColors.aksenLembut, AppColors.permukaan],
+            const SizedBox(width: AppSpace.s12),
+            Container(
+              width: 112,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.s4,
+                vertical: AppSpace.s4,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: AppRadius.brInput,
+                border: Border.all(color: AppColors.garis),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.aksenLembut, AppColors.permukaan],
+                ),
+              ),
+              child: const IlustrasiTruk(tinggi: 68, lebar: 102),
             ),
-          ),
-          child: const IlustrasiTruk(tinggi: AppUkuran.ilustrasiTrukKartu),
-        ),
-        const SizedBox(height: AppSpace.s12),
-        Wrap(
-          spacing: AppSpace.s8,
-          runSpacing: AppSpace.s4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            const Icon(
-              Icons.local_shipping_outlined,
-              size: AppUkuran.ikonKecil,
-              color: AppColors.aksenTeks,
-            ),
-            Text(truk.keterangan, style: AppText.kecil),
           ],
         ),
       ],

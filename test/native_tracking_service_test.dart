@@ -1052,6 +1052,39 @@ void main() {
         if (req.url.path == '/api/v1/driver/app-version/') {
           return http.Response(jsonEncode(payloadVersi), 200);
         }
+        if (req.url.path == '/api/v1/driver/weather/') {
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'tersedia': true,
+                'diperbarui': '16:05 WITA',
+                'tingkat': 'waspada',
+                'pesan_k3':
+                    'Jalur hauling basah · Pastikan terpal clinker rapat.',
+                'muat': {
+                  'nama': 'Tambang Tonasa',
+                  'suhu_c': 28,
+                  'kondisi': 'Gerimis',
+                  'kategori': 'gerimis',
+                  'peluang_hujan': 70,
+                  'angin_kmh': 12,
+                  'siang': true,
+                },
+                'bongkar': {
+                  'nama': 'Dermaga Biringkassi',
+                  'suhu_c': 30,
+                  'kondisi': 'Berawan',
+                  'kategori': 'berawan',
+                  'peluang_hujan': 40,
+                  'angin_kmh': 18,
+                  'siang': true,
+                },
+              }),
+            ),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
         if (req.url.path == '/api/v1/driver/login/') {
           return http.Response(
             jsonEncode({
@@ -1133,19 +1166,24 @@ void main() {
     // 2. Origin resmi (termasuk jika proxy mengembalikan http:// untuk host yang sama) diterima & dinormalisasi ke https://.
     payloadVersi = {
       'tersedia': true,
-      'versi': '1.0.6',
+      'versi': '1.0.8',
       'build': buildAplikasiSaatIni + 1,
       'ukuran': '24,8 MB',
       'url_unduh': 'http://tracker.dept-pmms.com/unduh/apk-sopir/',
     };
     await state.periksaPembaruanAplikasi();
     expect(state.pembaruanAplikasi, isNotNull);
-    expect(state.pembaruanAplikasi!.versi, '1.0.6');
+    expect(state.pembaruanAplikasi!.versi, '1.0.8');
     expect(await state.unduhPembaruanAplikasi(), isTrue);
     expect(urlDibuka, 'https://tracker.dept-pmms.com/unduh/apk-sopir/');
 
-    // 3. Lapor kendala lapangan + P2H + rekap capaian harian WITA.
+    // 3. Lapor kendala lapangan + P2H + cuaca koridor + rekap capaian harian WITA.
     expect(await state.masuk(noHp: '081234567890', pin: '123456'), isTrue);
+    await state.segarkanCuacaRute();
+    expect(state.cuacaRute, isNotNull);
+    expect(state.cuacaRute!.muat.suhuC, 28);
+    expect(state.cuacaRute!.bongkar.suhuC, 30);
+    expect(state.cuacaRute!.tingkat, 'waspada');
     expect(await state.mulaiSesi(p2hLayak: true), isTrue);
     expect(p2hDiterima, isTrue);
     expect(await state.laporKendala('kode_ilegal'), isFalse);

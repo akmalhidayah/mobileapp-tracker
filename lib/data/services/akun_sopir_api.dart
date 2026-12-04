@@ -39,14 +39,32 @@ typedef HasilKirimTitik = ({
 
 // Naikkan bersama versi kebijakan Django saat teks persetujuan berubah.
 const versiPersetujuanSopir = 1;
-const versiAplikasiSaatIni = '1.0.6';
-const buildAplikasiSaatIni = 8;
+const versiAplikasiSaatIni = '1.0.7';
+const buildAplikasiSaatIni = 9;
 
 typedef InfoPembaruanAplikasi = ({
   String versi,
   int build,
   String ukuran,
   Uri urlUnduh,
+});
+
+typedef TitikCuaca = ({
+  String nama,
+  int suhuC,
+  String kondisi,
+  String kategori,
+  int peluangHujan,
+  int anginKmh,
+  bool siang,
+});
+
+typedef InfoCuacaRute = ({
+  String diperbarui,
+  String tingkat,
+  String pesanK3,
+  TitikCuaca muat,
+  TitikCuaca bongkar,
 });
 
 class KesalahanAkun implements Exception {
@@ -525,9 +543,12 @@ class AkunSopirApi {
           alamat.scheme == 'https' &&
           uriUnduh.host.toLowerCase() == alamat.host.toLowerCase() &&
           (!uriUnduh.hasPort || uriUnduh.port == 80)) {
-        uriUnduh = uriUnduh.replace(
+        uriUnduh = Uri(
           scheme: 'https',
+          host: alamat.host,
           port: alamat.hasPort ? alamat.port : null,
+          path: uriUnduh.path,
+          query: uriUnduh.hasQuery ? uriUnduh.query : null,
         );
       }
       // Keamanan: hanya terima URL unduhan dari origin resmi server API yang sama.
@@ -547,6 +568,50 @@ class AkunSopirApi {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<InfoCuacaRute?> ambilCuacaRute() async {
+    if (_token == null) return null;
+    try {
+      final respons = await _kirim('weather', token: _token);
+      if (respons.statusCode != 200) return null;
+      final objek = jsonDecode(utf8.decode(respons.bodyBytes));
+      if (objek is! Map<String, dynamic> || objek['tersedia'] != true) {
+        return null;
+      }
+      final muat = _uraiTitikCuaca(objek['muat']);
+      final bongkar = _uraiTitikCuaca(objek['bongkar']);
+      if (muat == null || bongkar == null) return null;
+      return (
+        diperbarui: (objek['diperbarui'] as String?)?.trim() ?? '',
+        tingkat: (objek['tingkat'] as String?)?.trim() ?? 'normal',
+        pesanK3: (objek['pesan_k3'] as String?)?.trim() ?? '',
+        muat: muat,
+        bongkar: bongkar,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static TitikCuaca? _uraiTitikCuaca(Object? mentah) {
+    if (mentah is! Map<String, dynamic>) return null;
+    final nama = (mentah['nama'] as String?)?.trim() ?? '';
+    final suhu = (mentah['suhu_c'] as num?)?.round();
+    final kondisi = (mentah['kondisi'] as String?)?.trim() ?? '';
+    if (nama.isEmpty || suhu == null || kondisi.isEmpty) return null;
+    return (
+      nama: nama,
+      suhuC: suhu,
+      kondisi: kondisi,
+      kategori: (mentah['kategori'] as String?)?.trim() ?? 'berawan',
+      peluangHujan: ((mentah['peluang_hujan'] as num?)?.round() ?? 0).clamp(
+        0,
+        100,
+      ),
+      anginKmh: ((mentah['angin_kmh'] as num?)?.round() ?? 0).clamp(0, 250),
+      siang: mentah['siang'] != false,
+    );
   }
 
   static bool _versiLebihBaru(String server, String lokal) {

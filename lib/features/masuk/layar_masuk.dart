@@ -10,6 +10,7 @@ import '../../core/widgets/komponen.dart';
 import '../../core/widgets/tombol_google.dart';
 import '../../data/dummy/dummy_data.dart';
 import '../../data/models/supir.dart';
+import '../../data/services/akun_sopir_api.dart';
 import '../../state/app_state.dart';
 
 class FormMasuk extends StatefulWidget {
@@ -316,6 +317,12 @@ class _FormMasukState extends State<FormMasuk> {
                 const SizedBox(height: AppSpace.s12),
                 const IndikatorDemo(),
               ],
+              const SizedBox(height: AppSpace.s16),
+              Text(
+                'Tracker Clinker Tonasa · Versi $versiAplikasiSaatIni',
+                textAlign: TextAlign.center,
+                style: AppText.mikro,
+              ),
             ],
           ),
         ),

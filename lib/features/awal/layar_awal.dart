@@ -9,6 +9,7 @@ import '../../core/theme/app_text.dart';
 import '../../core/theme/app_ukuran.dart';
 import '../../core/widgets/komponen.dart';
 import '../../core/widgets/visual_identitas.dart';
+import '../../data/services/akun_sopir_api.dart';
 import '../masuk/layar_masuk.dart';
 
 /// Halaman pembuka sebelum pengguna masuk dengan nomor HP/PIN atau akun Google.
@@ -173,6 +174,14 @@ class _LayarAwalState extends State<LayarAwal> {
                                   color: AppColors.teksTerbalikSekunder,
                                 ),
                               ),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpace.s8),
+                          Text(
+                            'Versi $versiAplikasiSaatIni',
+                            textAlign: TextAlign.center,
+                            style: AppText.mikro.copyWith(
+                              color: AppColors.teksTerbalikSekunder,
                             ),
                           ),
                         ],

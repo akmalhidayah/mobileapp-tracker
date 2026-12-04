@@ -17,6 +17,7 @@ void main() {
     await tester.pumpWidget(AplikasiSupir(state: state));
     expect(find.text('Mulai'), findsOneWidget);
     expect(find.text('Tracker Clinker\nTonasa'), findsOneWidget);
+    expect(find.text('Versi $versiAplikasiSaatIni'), findsOneWidget);
   });
 
   testWidgets(

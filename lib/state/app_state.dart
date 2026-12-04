@@ -55,6 +55,9 @@ class AppState extends ChangeNotifier {
   bool _setuju = false, _mulai = false, _selesai = false, _dibuang = false;
   bool _opsiPengembangPerangkat = false;
   InfoPembaruanAplikasi? _pembaruanAplikasi;
+  InfoCuacaRute? _cuacaRute;
+  DateTime? _waktuMuatCuaca;
+  bool _sedangMuatCuaca = false;
   final _kesiapan = Map<PengaturanHp, bool>.of(DummyData.kesiapanAwal);
   Truk? _truk;
   SnapshotSesi? _sesi;
@@ -143,6 +146,68 @@ class AppState extends ChangeNotifier {
 
   bool get opsiPengembangAktif => _opsiPengembangPerangkat;
   InfoPembaruanAplikasi? get pembaruanAplikasi => _pembaruanAplikasi;
+  InfoCuacaRute? get cuacaRute => _cuacaRute;
+  bool get sedangMuatCuaca => _sedangMuatCuaca;
+
+  static const InfoCuacaRute _cuacaDemo = (
+    diperbarui: 'WITA',
+    tingkat: 'normal',
+    pesanK3:
+        'Cuaca rute kondusif · Pastikan terpal bak clinker terkunci rapat sebelum jalan.',
+    muat: (
+      nama: 'Tambang Tonasa',
+      suhuC: 30,
+      kondisi: 'Cerah berawan',
+      kategori: 'cerah_berawan',
+      peluangHujan: 20,
+      anginKmh: 11,
+      siang: true,
+    ),
+    bongkar: (
+      nama: 'Dermaga Biringkassi',
+      suhuC: 31,
+      kondisi: 'Berawan',
+      kategori: 'berawan',
+      peluangHujan: 25,
+      anginKmh: 16,
+      siang: true,
+    ),
+  );
+
+  Future<void> segarkanCuacaRute({bool paksa = false}) async {
+    if (_dibuang || _sedangMuatCuaca) return;
+    if (loginDemo) {
+      if (_cuacaRute != _cuacaDemo) {
+        _cuacaRute = _cuacaDemo;
+        _beriTahu();
+      }
+      return;
+    }
+    final api = _api;
+    if (api == null || _perangkat == null || !sudahMasuk) return;
+    final kini = DateTime.now();
+    if (!paksa &&
+        _cuacaRute != null &&
+        _waktuMuatCuaca != null &&
+        kini.difference(_waktuMuatCuaca!) < const Duration(minutes: 10)) {
+      return;
+    }
+    _sedangMuatCuaca = true;
+    _beriTahu();
+    try {
+      final hasil = await api.ambilCuacaRute();
+      if (_dibuang) return;
+      if (hasil != null) {
+        _cuacaRute = hasil;
+        _waktuMuatCuaca = DateTime.now();
+      }
+    } finally {
+      if (!_dibuang) {
+        _sedangMuatCuaca = false;
+        _beriTahu();
+      }
+    }
+  }
 
   Future<void> periksaPembaruanAplikasi() async {
     final api = _api;
