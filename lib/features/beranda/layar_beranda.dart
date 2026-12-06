@@ -358,15 +358,15 @@ class _KartuHeroSopirCuaca extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            AppColors.unguBrandTerang,
-            AppColors.unguBrand,
-            AppColors.unguBrandTua,
+            AppColors.oranyeHeroTerang,
+            AppColors.aksen,
+            AppColors.oranyeHeroDalam,
           ],
-          stops: [0, 0.54, 1],
+          stops: [0, 0.52, 1],
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.unguBrandTua.withValues(alpha: 0.22),
+            color: AppColors.aksen.withValues(alpha: 0.28),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -398,14 +398,14 @@ class _KartuHeroSopirCuaca extends StatelessWidget {
                             Text(
                               '${_sapaanWaktu()}, $namaSopir',
                               style: AppText.subjudul.copyWith(
-                                color: AppColors.teksTerbalik,
+                                color: AppColors.teks,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               'Siap untuk perjalanan hari ini?',
                               style: AppText.kecil.copyWith(
-                                color: AppColors.teksTerbalikSekunder,
+                                color: AppColors.oranyeSubteks,
                               ),
                             ),
                           ],
@@ -418,14 +418,14 @@ class _KartuHeroSopirCuaca extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.heroKaca,
+                          color: AppColors.oranyePodCuaca,
                           borderRadius: AppRadius.brChip,
-                          border: Border.all(color: AppColors.heroGaris),
+                          border: Border.all(color: AppColors.oranyeGarisPod),
                         ),
                         child: Text(
                           namaVendor,
                           style: AppText.mikro.copyWith(
-                            color: AppColors.teksTerbalik,
+                            color: AppColors.aksenTeks,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -439,9 +439,9 @@ class _KartuHeroSopirCuaca extends StatelessWidget {
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.unguPodCuaca.withValues(alpha: 0.72),
+                      color: AppColors.oranyePodCuaca,
                       borderRadius: AppRadius.brInput,
-                      border: Border.all(color: AppColors.heroGaris),
+                      border: Border.all(color: AppColors.oranyeGarisPod),
                     ),
                     child: infoCuaca != null
                         ? _BarisCuacaUtama(
@@ -465,7 +465,7 @@ class _KartuHeroSopirCuaca extends StatelessWidget {
                                       ? 'Memuat cuaca daerah Anda…'
                                       : 'Cuaca lokasi siap dimuat saat online.',
                                   style: AppText.kecilTebal.copyWith(
-                                    color: AppColors.teksTerbalik,
+                                    color: AppColors.teks,
                                   ),
                                 ),
                               ),
@@ -526,7 +526,7 @@ class _BarisCuacaUtama extends StatelessWidget {
                   const Icon(
                     Icons.place_rounded,
                     size: 13,
-                    color: AppColors.cuacaHujan,
+                    color: AppColors.aksenTeks,
                   ),
                   const SizedBox(width: 3),
                   Expanded(
@@ -535,7 +535,7 @@ class _BarisCuacaUtama extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.mikro.copyWith(
-                        color: AppColors.teksTerbalikSekunder,
+                        color: AppColors.oranyeSubteks,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -551,13 +551,13 @@ class _BarisCuacaUtama extends StatelessWidget {
                   Text(
                     '${titik.suhuC}°C',
                     style: AppText.subjudulBesar.copyWith(
-                      color: AppColors.teksTerbalik,
+                      color: AppColors.teks,
                     ),
                   ),
                   Text(
                     titik.kondisi,
                     style: AppText.label.copyWith(
-                      color: AppColors.teksTerbalik,
+                      color: AppColors.oranyeSubteks,
                     ),
                   ),
                 ],
@@ -618,9 +618,9 @@ class _TombolIkonMini extends StatelessWidget {
           width: 34,
           height: 34,
           decoration: BoxDecoration(
-            color: AppColors.heroKaca,
+            color: AppColors.aksenLembut,
             shape: BoxShape.circle,
-            border: Border.all(color: AppColors.heroGaris),
+            border: Border.all(color: AppColors.oranyeGarisPod),
           ),
           child: Stack(
             alignment: Alignment.center,
@@ -628,9 +628,7 @@ class _TombolIkonMini extends StatelessWidget {
               Icon(
                 ikon,
                 size: 18,
-                color: redup
-                    ? AppColors.teksTerbalikSekunder
-                    : AppColors.teksTerbalik,
+                color: redup ? AppColors.teksNonaktif : AppColors.aksenTeks,
               ),
               if (tandaPerhatian)
                 Positioned(
@@ -640,9 +638,7 @@ class _TombolIkonMini extends StatelessWidget {
                     width: 7,
                     height: 7,
                     decoration: BoxDecoration(
-                      color: bahaya
-                          ? AppColors.cuacaBahaya
-                          : AppColors.cuacaCerah,
+                      color: bahaya ? AppColors.bahaya : AppColors.aksen,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -660,22 +656,20 @@ class _PelukisIlustrasiStatisHero extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final pendarKanan = Paint()
-      ..color = AppColors.unguBrandAksen.withValues(alpha: 0.22);
     canvas.drawCircle(
       Offset(size.width * 0.90, -10),
       78,
-      pendarKanan,
+      Paint()..color = AppColors.permukaan.withValues(alpha: 0.16),
     );
     canvas.drawCircle(
       Offset(size.width * 0.76, 12),
       42,
-      Paint()..color = AppColors.permukaan.withValues(alpha: 0.05),
+      Paint()..color = AppColors.permukaan.withValues(alpha: 0.10),
     );
     canvas.drawCircle(
       Offset(size.width * 0.12, size.height + 16),
       64,
-      Paint()..color = AppColors.unguBrandAksen.withValues(alpha: 0.14),
+      Paint()..color = AppColors.permukaan.withValues(alpha: 0.12),
     );
   }
 

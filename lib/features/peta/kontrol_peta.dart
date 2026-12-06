@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
@@ -7,6 +9,22 @@ import '../../core/theme/app_space.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/theme/app_ukuran.dart';
 import '../../data/models/status_perjalanan.dart';
+
+enum GayaPetaDasar {
+  ringkas('ringkas', 'Ringkas'),
+  jalan('jalan', 'Jalan'),
+  satelit('satelit', 'Satelit');
+
+  const GayaPetaDasar(this.kode, this.label);
+  final String kode;
+  final String label;
+
+  static GayaPetaDasar dariKode(String? kode) => switch (kode) {
+    'jalan' => GayaPetaDasar.jalan,
+    'satelit' => GayaPetaDasar.satelit,
+    _ => GayaPetaDasar.ringkas,
+  };
+}
 
 Color warnaStatusPeta(StatusPerjalanan status) => switch (status) {
   StatusPerjalanan.kosong => AppColors.info,
@@ -61,8 +79,191 @@ class TombolPeta extends StatelessWidget {
   }
 }
 
+class PemilihGayaPeta extends StatelessWidget {
+  const PemilihGayaPeta({
+    super.key,
+    required this.gaya,
+    required this.onPilih,
+    this.nonaktif = false,
+  });
+
+  final GayaPetaDasar gaya;
+  final ValueChanged<GayaPetaDasar> onPilih;
+  final bool nonaktif;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.permukaan,
+    elevation: 1,
+    shadowColor: AppColors.tirai,
+    shape: const RoundedRectangleBorder(
+      borderRadius: AppRadius.brTombolKecil,
+      side: BorderSide(color: AppColors.garis),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(
+      padding: const EdgeInsets.all(2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final item in GayaPetaDasar.values)
+            _ItemGayaPeta(
+              label: item.label,
+              aktif: gaya == item,
+              onTap: nonaktif ? null : () => onPilih(item),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _ItemGayaPeta extends StatelessWidget {
+  const _ItemGayaPeta({
+    required this.label,
+    required this.aktif,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool aktif;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: aktif,
+    child: InkWell(
+      borderRadius: AppRadius.brKecil,
+      onTap: onTap,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: aktif ? AppColors.unguBrand : AppColors.transparan,
+          borderRadius: AppRadius.brKecil,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.s8,
+            vertical: 6,
+          ),
+          child: Text(
+            label,
+            style: AppText.mikro.copyWith(
+              fontWeight: FontWeight.w700,
+              color: aktif
+                  ? AppColors.teksTerbalik
+                  : onTap == null
+                  ? AppColors.teksNonaktif
+                  : AppColors.teks,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class TombolKompasPeta extends StatelessWidget {
+  const TombolKompasPeta({
+    super.key,
+    required this.rotasiDerajat,
+    required this.onTap,
+    this.mengikutiArah = false,
+  });
+
+  final double rotasiDerajat;
+  final VoidCallback? onTap;
+  final bool mengikutiArah;
+
+  @override
+  Widget build(BuildContext context) {
+    final pesan = mengikutiArah
+        ? 'Mengikuti arah truk (ketuk untuk Utara di atas)'
+        : rotasiDerajat.abs() > 1
+        ? 'Putar peta kembali ke Utara'
+        : 'Arah peta: Utara di atas';
+    return Tooltip(
+      message: pesan,
+      child: Material(
+        color: mengikutiArah ? AppColors.aksenLembut : AppColors.permukaan,
+        elevation: 1.5,
+        shadowColor: AppColors.tirai,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.brTombolKecil,
+          side: BorderSide(
+            color: mengikutiArah ? AppColors.aksenGaris : AppColors.garis,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: AppUkuran.kompasPeta,
+            height: AppUkuran.kompasPeta,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Transform.rotate(
+                  angle: rotasiDerajat * math.pi / 180,
+                  child: const CustomPaint(
+                    size: Size(18, 18),
+                    painter: _LukisJarumKompas(),
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  'U',
+                  textScaler: TextScaler.noScaling,
+                  style: AppText.mikro.copyWith(
+                    fontSize: 8.5,
+                    height: 1,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.bahaya,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LukisJarumKompas extends CustomPainter {
+  const _LukisJarumKompas();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final w = size.width * 0.28;
+
+    final utara = Path()
+      ..moveTo(cx, 0.8)
+      ..lineTo(cx + w, cy)
+      ..lineTo(cx, cy - 1.2)
+      ..lineTo(cx - w, cy)
+      ..close();
+    canvas.drawPath(utara, Paint()..color = AppColors.bahaya);
+
+    final selatan = Path()
+      ..moveTo(cx, size.height - 0.8)
+      ..lineTo(cx - w, cy)
+      ..lineTo(cx, cy + 1.2)
+      ..lineTo(cx + w, cy)
+      ..close();
+    canvas.drawPath(selatan, Paint()..color = AppColors.garisKuat);
+  }
+
+  @override
+  bool shouldRepaint(covariant _LukisJarumKompas oldDelegate) => false;
+}
+
 class KreditPeta extends StatelessWidget {
-  const KreditPeta({super.key});
+  const KreditPeta({super.key, this.satelit = false});
+
+  final bool satelit;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -75,7 +276,12 @@ class KreditPeta extends StatelessWidget {
         horizontal: AppSpace.s8,
         vertical: AppSpace.s4,
       ),
-      child: Text('© OpenStreetMap contributors', style: AppText.mikro),
+      child: Text(
+        satelit
+            ? 'Citra satelit © Esri, Maxar'
+            : '© OpenStreetMap contributors',
+        style: AppText.mikro,
+      ),
     ),
   );
 }

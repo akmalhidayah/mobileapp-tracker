@@ -19,7 +19,7 @@ class FakeTrackingService implements TrackingService, KendaliSimulasi {
     Rute? rute,
     AreaKerja? areaMuat,
     AreaKerja? areaBongkar,
-    this.detikDiam = 5,
+    this.detikDiam = 10,
     this.detikSekaliJalan = 32,
     DateTime Function()? jam,
     this.timerAktif = true,

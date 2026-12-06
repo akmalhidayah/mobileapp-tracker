@@ -167,7 +167,7 @@ abstract final class DummyData {
   static final areaBongkar = AreaKerja(
     nama: titikBongkar.nama,
     jenis: JenisArea.bongkar,
-    durasiMinimum: const Duration(seconds: 4),
+    durasiMinimum: const Duration(seconds: 10),
     // Ikuti tepi dermaga dengan tambahan sekitar 10 m di sisi selatan.
     poligon: const [
       LatLng(-4.8179988, 119.4814282),

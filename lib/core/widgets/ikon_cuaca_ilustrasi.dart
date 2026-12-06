@@ -108,6 +108,14 @@ class _PelukisIkonCuacaIlustrasi extends CustomPainter {
         end: Alignment.bottomCenter,
         colors: warna,
       ).createShader(kotak);
+    if (!bayangBelakang) {
+      canvas.drawPath(
+        jalur.shift(const Offset(0, 1.4)),
+        Paint()
+          ..color = AppColors.cuacaAwanMendungGelap.withValues(alpha: 0.24)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2),
+      );
+    }
     canvas.drawPath(jalur, kuas);
   }
 

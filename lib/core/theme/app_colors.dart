@@ -90,6 +90,7 @@ abstract final class AppColors {
   static const Color titikBongkar = Color(0xFF6E45A7);
   static const Color isiAkurasi = Color(0x26F5B301); // aksen 15%
   static const Color jejak = Color(0xB315191E); // teks 70%
+  static const Color jejakSatelit = Color(0xFF38BDF8);
   static const Color ruteDasar = Color(0xFFFFFFFF);
   static const Color ruteGaris = Color(0xFF24477B);
   static const Color kreditPeta = Color(0xF2FFFFFF);

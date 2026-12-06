@@ -77,6 +77,7 @@ class AppState extends ChangeNotifier {
   bool get pelacakanTersedia => _layanan.pelacakanTersedia;
   bool get kesiapanAsli => _perangkat?.pemeriksaanAsli ?? false;
   bool _tileGagal = false;
+  String _modePeta = 'ringkas';
   void _beriTahu() {
     if (!_dibuang) notifyListeners();
   }
@@ -841,12 +842,20 @@ class AppState extends ChangeNotifier {
     _beriTahu();
   }
 
+  String get modePeta => _modePeta;
+  set modePeta(String v) {
+    if (_modePeta == v) return;
+    _modePeta = v;
+    _beriTahu();
+  }
+
   void lompatKe(Duration durasi) => _kendali?.lompatKe(durasi);
   Future<void> resetSemua() async {
     await _layanan.reset();
     if (sudahMasuk) await keluar();
     _identitasSesi.clear();
     _tileGagal = false;
+    _modePeta = 'ringkas';
     _mulai = false;
     _selesai = false;
     _opsiPengembangPerangkat = false;

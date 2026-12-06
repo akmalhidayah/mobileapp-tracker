@@ -47,6 +47,7 @@ class MesinGeofenceNative(
     private var terakhirMs: Long? = null
     private var valid: Boolean = false
     private var diLuar: Int = 0
+    private var baruSelesaiBongkar: Boolean = false
     private var beradaDiDalamSebelumnya: Boolean = false
     private var areaNotifikasi = lokasiAwalArea?.let { (lat, lon) ->
         zona.firstOrNull { dalamPoligon(lat, lon, it.poligon) }?.jenis
@@ -80,7 +81,8 @@ class MesinGeofenceNative(
                     val bentuk = item.optJSONArray("poligon") ?: continue
                     val titik = uraiPoligon(bentuk.toString())
                     if (titik.size < 3 || titik.size != bentuk.length()) continue
-                    add(Zona(jenis, titik, item.optLong("durasi_minimum_detik", 4L).coerceAtLeast(0L)))
+                    val defaultDurasi = if (jenis == AreaGeofence.BONGKAR) 10L else 4L
+                    add(Zona(jenis, titik, item.optLong("durasi_minimum_detik", defaultDurasi).coerceAtLeast(0L)))
                 }
             }.sortedBy { it.jenis }
         }.getOrNull()
@@ -117,6 +119,9 @@ class MesinGeofenceNative(
         val areaBongkar = zona.firstOrNull { it.jenis == AreaGeofence.BONGKAR && dalamPoligon(lat, lon, it.poligon) }
         val diMuat = areaMuat != null
         val diBongkar = areaBongkar != null
+        if (!diBongkar) {
+            baruSelesaiBongkar = false
+        }
         val diDalamArea = diMuat || diBongkar
         val transisiArea = diDalamArea != beradaDiDalamSebelumnya
         beradaDiDalamSebelumnya = diDalamArea
@@ -132,20 +137,22 @@ class MesinGeofenceNative(
 
         if (diMuat && (status == "bermuatan" || status == "bongkar")) {
             perluDicek = true
-            masukTahap("muat")
+            baruSelesaiBongkar = false
+            masukTahap("muat", waktuMs)
         }
 
         when (status) {
             "kosong" -> {
                 if (diMuat) {
-                    masukTahap("muat")
-                } else if (diBongkar) {
+                    baruSelesaiBongkar = false
+                    masukTahap("muat", waktuMs)
+                } else if (diBongkar && !baruSelesaiBongkar) {
                     perluDicek = true
                 }
             }
             "bermuatan" -> {
                 if (diBongkar) {
-                    masukTahap("bongkar")
+                    masukTahap("bongkar", waktuMs)
                 }
             }
         }
@@ -161,15 +168,20 @@ class MesinGeofenceNative(
         if (areaAktif != null) {
             val durasiMinMs = areaAktif.durasiDetik * 1000L
             diLuar = 0
-            if (abs(kecepatan) <= 1.5) {
-                val awalDiam = diamSejakMs ?: waktuMs.also { diamSejakMs = it }
-                if (waktuMs - awalDiam >= durasiMinMs) {
+            val awalBerada = diamSejakMs ?: waktuMs.also { diamSejakMs = it }
+            if (waktuMs - awalBerada >= durasiMinMs) {
+                if (sedangMuat) {
                     valid = true
+                } else {
+                    ritase += 1
+                    status = "kosong"
+                    valid = false
+                    diamSejakMs = null
+                    diLuar = 0
+                    baruSelesaiBongkar = true
                 }
-            } else {
-                diamSejakMs = null
             }
-            val penting = transisiArea || status != statusSebelumnya
+            val penting = transisiArea || status != statusSebelumnya || ritase != ritaseSebelumnya
             return HasilGeofenceLokal(status, ritase, perluDicek, penting, perubahanArea)
         }
 
@@ -192,9 +204,9 @@ class MesinGeofenceNative(
         return HasilGeofenceLokal(status, ritase, perluDicek, penting, perubahanArea)
     }
 
-    private fun masukTahap(tahapBaru: String) {
+    private fun masukTahap(tahapBaru: String, waktuMasukMs: Long) {
         status = tahapBaru
-        diamSejakMs = null
+        diamSejakMs = waktuMasukMs
         valid = false
         diLuar = 0
     }

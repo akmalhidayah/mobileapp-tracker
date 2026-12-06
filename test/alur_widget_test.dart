@@ -6,6 +6,7 @@ import 'package:aplikasi_supir/data/services/fake_tracking_service.dart';
 import 'package:aplikasi_supir/features/awal/layar_awal.dart';
 import 'package:aplikasi_supir/features/beranda/layar_beranda.dart';
 import 'package:aplikasi_supir/features/masuk/layar_masuk.dart';
+import 'package:aplikasi_supir/features/peta/kontrol_peta.dart';
 import 'package:aplikasi_supir/features/peta/peta_sesi.dart';
 import 'package:aplikasi_supir/features/ringkasan/layar_ringkasan.dart';
 import 'package:aplikasi_supir/features/ringkasan/layar_riwayat_sesi.dart';
@@ -114,6 +115,8 @@ void main() {
         f.maju();
         await t.pumpAndSettle();
         await ketuk(t, 'Perbesar peta');
+        expect(find.text('Satelit'), findsOneWidget);
+        expect(find.byType(TombolKompasPeta), findsOneWidget);
         final areaPeta = t.widget<PolygonLayer>(find.byType(PolygonLayer).last);
         expect(areaPeta.polygons.map((poligon) => poligon.points), [
           s.areaMuat.poligon,

@@ -51,7 +51,11 @@ abstract final class AppUkuran {
 
   // Peta
   static const double petaMini = 248;
-  static const double penandaTruk = 36;
+  static const double penandaTruk = 54;
+  static const double kotakTrukPeta = 25;
+  static const double ikonTrukPeta = 15;
+  static const double titikStatusPeta = 8.5;
+  static const double kompasPeta = 38;
   static const double garisPenanda = 3;
   static const double kotakPenanda = 88;
   static const double ruteDasar = 8;

@@ -50,6 +50,9 @@ class LayananPelacakan : Service() {
     private var waktuTitikTerakhirMs = 0L
     private var waktuFixGpsMurniMs = 0L
     private var diamSejakMs: Long? = null
+    private var latTerakhirRekam: Double? = null
+    private var lonTerakhirRekam: Double? = null
+    private var arahTerakhirRekam: Double = 0.0
     private var jadwalUploadBerikutnyaMs = 0L
     private var jedaBackoffDetik = 0
     private var gpsAktifTerakhir = true
@@ -289,6 +292,11 @@ class LayananPelacakan : Service() {
         mulaiModeForeground(sesi.nomorTruk)
         val lokasiTerakhir = penyimpanan.ambilTitikJejak(sesi.sessionId)
             .lastOrNull { MesinGeofenceNative.titikLayak(it.akurasi, it.kecepatan) }
+        if (latTerakhirRekam == null && lokasiTerakhir != null) {
+            latTerakhirRekam = lokasiTerakhir.lat
+            lonTerakhirRekam = lokasiTerakhir.lon
+            arahTerakhirRekam = lokasiTerakhir.arah
+        }
         mesinGeofence = MesinGeofenceNative(
             poligonMuatJson = sesi.poligonMuatJson,
             poligonBongkarJson = sesi.poligonBongkarJson,
@@ -498,15 +506,30 @@ class LayananPelacakan : Service() {
         val waktuGpsMs = if (lokasi.time > 0L) lokasi.time else sekarang
 
         val kecepatan = if (lokasi.hasSpeed()) lokasi.speed.toDouble() else 0.0
-        if (kecepatan <= 0.8) {
+        val berpindah = if (latTerakhirRekam != null && lonTerakhirRekam != null) {
+            val jarak = FloatArray(1)
+            Location.distanceBetween(
+                latTerakhirRekam!!,
+                lonTerakhirRekam!!,
+                lokasi.latitude,
+                lokasi.longitude,
+                jarak,
+            )
+            jarak[0] >= 8f
+        } else {
+            true
+        }
+        if (kecepatan <= 0.8 && !berpindah) {
             if (diamSejakMs == null) diamSejakMs = sekarang
         } else {
             diamSejakMs = null
         }
 
-        val modeIdle = diamSejakMs?.let { sekarang - it >= 120_000L } == true
+        val sedangDiZona = mesinGeofence?.status == "muat" || mesinGeofence?.status == "bongkar"
+        val modeIdle = !sedangDiZona && diamSejakMs?.let { sekarang - it >= 120_000L } == true
         val targetIntervalDetik = if (modeIdle) sesi.rekamDiamDetik else sesi.rekamBergerakDetik
         val targetIntervalMs = targetIntervalDetik * 1000L
+        val intervalListenerAktifMs = sesi.rekamBergerakDetik * 1000L
 
         if (!paksaRekamAwal &&
             waktuTitikTerakhirMs > 0L &&
@@ -514,13 +537,35 @@ class LayananPelacakan : Service() {
         ) {
             return
         }
+        val latSebelumnya = latTerakhirRekam
+        val lonSebelumnya = lonTerakhirRekam
         waktuTitikTerakhirMs = sekarang
-        if (intervalListenerMs != targetIntervalMs) {
-            pasangListenerLokasi(targetIntervalMs, rekamLokasiTerakhirSegera = false)
+        latTerakhirRekam = lokasi.latitude
+        lonTerakhirRekam = lokasi.longitude
+        if (intervalListenerMs != intervalListenerAktifMs) {
+            pasangListenerLokasi(intervalListenerAktifMs, rekamLokasiTerakhirSegera = false)
         }
 
         val akurasi = if (lokasi.hasAccuracy()) lokasi.accuracy.toDouble() else 25.0
-        val arah = if (lokasi.hasBearing()) lokasi.bearing.toDouble() else 0.0
+        val arah = if (lokasi.hasBearing() && lokasi.bearing > 0f) {
+            lokasi.bearing.toDouble().also { arahTerakhirRekam = it }
+        } else if (latSebelumnya != null && lonSebelumnya != null) {
+            val jarakDanArah = FloatArray(2)
+            Location.distanceBetween(
+                latSebelumnya,
+                lonSebelumnya,
+                lokasi.latitude,
+                lokasi.longitude,
+                jarakDanArah,
+            )
+            if (jarakDanArah[0] >= 2.0f) {
+                ((jarakDanArah[1].toDouble() + 360.0) % 360.0).also { arahTerakhirRekam = it }
+            } else {
+                arahTerakhirRekam
+            }
+        } else {
+            arahTerakhirRekam
+        }
         val tersimpan = penyimpanan.tambahTitik(
             sessionId = sesi.sessionId,
             waktuMs = waktuGpsMs,

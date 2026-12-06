@@ -13,7 +13,7 @@ void main() {
   final awal = DateTime.utc(2026, 11, 17);
   Future<Set<String>> ack(List<TitikGps> batch) async =>
       batch.map((t) => t.id).toSet();
-  FakeTrackingService buat({int diam = 5, PengirimDummy? pengirim}) {
+  FakeTrackingService buat({int diam = 10, PengirimDummy? pengirim}) {
     final s = FakeTrackingService(
       jam: () => awal,
       timerAktif: false,
@@ -332,8 +332,7 @@ void main() {
       m.proses(muat, t(8));
       keluar(m, 9);
       m.proses(bongkar, t(12));
-      m.proses(bongkar, t(17));
-      keluar(m, 18);
+      m.proses(bongkar, t(23));
       expect(m.ritase, 0);
     });
     test('akurasi >30m tidak boleh menentukan masuk atau keluar', () {
@@ -347,42 +346,50 @@ void main() {
       expect(m.status, StatusPerjalanan.kosong);
       expect(m.perluDicek, isTrue);
     });
-    test('bergerak atau jeda data tidak dihitung sebagai dwell', () {
+    test('kecepatan tinggi tetap sah di area, namun jeda data mereset siklus', () {
       final m = mesin();
       m.proses(muat, t(0), kecepatan: 8);
       m.proses(muat, t(5), kecepatan: 8);
       keluar(m, 6);
-      expect(m.status, StatusPerjalanan.kosong);
-      m.proses(muat, t(10));
-      m.proses(muat, t(100));
-      keluar(m, 101);
-      expect(m.status, StatusPerjalanan.kosong);
+      expect(m.status, StatusPerjalanan.bermuatan);
+
+      final mJeda = mesin();
+      mJeda.proses(muat, t(10));
+      mJeda.proses(muat, t(100));
+      keluar(mJeda, 101);
+      expect(mJeda.status, StatusPerjalanan.kosong);
     });
     test(
-      'jitter satu titik dan snapshot berulang tidak menggandakan ritase',
+      'bongkar 10 detik langsung kosong +1 ritase tanpa keluar dan tidak ganda',
       () {
         final m = mesin();
         muatValid(m);
-        m.proses(bongkar, t(10));
-        m.proses(bongkar, t(14));
-        m.proses(jalan, t(15));
+        m.proses(bongkar, t(10), kecepatan: 6);
+        m.proses(bongkar, t(19), kecepatan: 6);
+        expect(m.status, StatusPerjalanan.diDumping);
         expect(m.ritase, 0);
-        m.proses(bongkar, t(16));
-        m.proses(jalan, t(17));
-        m.proses(jalan, t(17));
-        expect(m.ritase, 0);
-        m.proses(jalan, t(18));
+
+        // Tepat 10 detik di dalam poligon Bongkar langsung selesai menjadi Kosong (+1 ritase).
+        m.proses(bongkar, t(20), kecepatan: 6);
+        expect(m.status, StatusPerjalanan.kosong);
         expect(m.ritase, 1);
-        m.proses(jalan, t(18));
-        m.proses(jalan, t(19));
+        expect(m.perluDicek, isFalse);
+
+        // Tetap diam di dalam poligon Bongkar atau snapshot berulang tidak menggandakan ritase.
+        m.proses(bongkar, t(25));
+        m.proses(bongkar, t(25));
+        m.proses(jalan, t(28));
+        expect(m.status, StatusPerjalanan.kosong);
         expect(m.ritase, 1);
+        expect(m.perluDicek, isFalse);
       },
     );
-    test('singgah dumping terlalu singkat tidak dihitung', () {
+    test('singgah dumping kurang dari 10 detik tidak dihitung', () {
       final m = mesin();
       muatValid(m);
       m.proses(bongkar, t(10));
-      keluar(m, 11);
+      m.proses(bongkar, t(18));
+      keluar(m, 19);
       expect(m.ritase, 0);
       expect(m.status, StatusPerjalanan.bermuatan);
     });

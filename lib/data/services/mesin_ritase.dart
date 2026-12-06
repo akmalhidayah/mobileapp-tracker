@@ -4,8 +4,9 @@ import '../../core/utils/geo.dart';
 import '../models/area_kerja.dart';
 import '../models/status_perjalanan.dart';
 
-/// Mesin konservatif: dwell diam, kualitas, jeda, dan dua titik keluar.
-/// Ambang 1 m/s dan akurasi 30 m adalah asumsi demo, bukan konfigurasi tambang.
+/// Mesin ritase berbasis poligon & durasi berada di area (tanpa syarat kecepatan):
+/// - Muat: berada di area >= durasiMinimum lalu keluar 2 titik -> Bermuatan.
+/// - Bongkar: berada di area >= durasiMinimum (bawaan 10 detik) -> langsung +1 Ritase & Kosong.
 class MesinRitase {
   MesinRitase({
     required this.areaMuat,
@@ -21,6 +22,7 @@ class MesinRitase {
   int _ritase = 0, _diLuar = 0;
   DateTime? _diamSejak, _terakhir;
   bool _valid = false;
+  bool _baruSelesaiBongkar = false;
   bool perluDicek = false;
   StatusPerjalanan get status => _status;
   int get ritase => _ritase;
@@ -29,6 +31,7 @@ class MesinRitase {
     _ritase = 0;
     perluDicek = false;
     _terakhir = null;
+    _baruSelesaiBongkar = false;
     _batalkan();
   }
 
@@ -41,12 +44,13 @@ class MesinRitase {
 
   void dataHilang() {
     perluDicek = true;
+    _baruSelesaiBongkar = false;
     _batalkan();
   }
 
-  void _masuk(StatusPerjalanan status) {
+  void _masuk(StatusPerjalanan status, DateTime waktuMasuk) {
     _status = status;
-    _diamSejak = null;
+    _diamSejak = waktuMasuk;
     _valid = false;
     _diLuar = 0;
   }
@@ -71,35 +75,47 @@ class MesinRitase {
     }
     final muat = titikDalamPoligon(posisi, areaMuat.poligon);
     final bongkar = titikDalamPoligon(posisi, areaBongkar.poligon);
+    if (!bongkar) {
+      _baruSelesaiBongkar = false;
+    }
     if (muat &&
         (_status == StatusPerjalanan.bermuatan ||
             _status == StatusPerjalanan.diDumping)) {
       perluDicek = true; // kembali muat: siklus sebelumnya batal
-      _masuk(StatusPerjalanan.diLoading);
+      _baruSelesaiBongkar = false;
+      _masuk(StatusPerjalanan.diLoading, waktu);
     }
     if (_status == StatusPerjalanan.kosong) {
       if (muat) {
-        _masuk(StatusPerjalanan.diLoading);
-      } else if (bongkar) {
+        _baruSelesaiBongkar = false;
+        _masuk(StatusPerjalanan.diLoading, waktu);
+      } else if (bongkar && !_baruSelesaiBongkar) {
         perluDicek = true;
       }
     } else if (_status == StatusPerjalanan.bermuatan && bongkar) {
-      _masuk(StatusPerjalanan.diDumping);
+      _masuk(StatusPerjalanan.diDumping, waktu);
     }
     final loading = _status == StatusPerjalanan.diLoading;
     if (!loading && _status != StatusPerjalanan.diDumping) return;
     final area = loading ? areaMuat : areaBongkar;
     if (loading ? muat : bongkar) {
       _diLuar = 0;
-      if (kecepatan.abs() <= ambangDiam) {
-        _diamSejak ??= waktu;
-        if (waktu.difference(_diamSejak!) >= area.durasiMinimum) _valid = true;
-      } else {
-        _diamSejak = null;
+      _diamSejak ??= waktu;
+      if (waktu.difference(_diamSejak!) >= area.durasiMinimum) {
+        if (loading) {
+          _valid = true;
+        } else {
+          _ritase++;
+          _status = StatusPerjalanan.kosong;
+          _valid = false;
+          _diamSejak = null;
+          _diLuar = 0;
+          _baruSelesaiBongkar = true;
+        }
       }
       return;
     }
-    // Satu titik melompat melewati batas tidak cukup untuk transisi.
+    // Satu titik melompat melewati batas tidak cukup untuk transisi keluar.
     _diamSejak = null;
     if (++_diLuar < 2) return;
     if (loading) {

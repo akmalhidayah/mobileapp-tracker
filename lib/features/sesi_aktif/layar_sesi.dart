@@ -344,6 +344,16 @@ class HeaderSesi extends StatelessWidget {
   const HeaderSesi({super.key, required this.snapshot, this.cuaca});
   final SnapshotSesi snapshot;
   final InfoCuacaRute? cuaca;
+
+  static String _namaDaerahSingkat(String mentah) {
+    var bersih = mentah.trim();
+    if (bersih.toLowerCase().startsWith('di ')) {
+      bersih = bersih.substring(3).trim();
+    }
+    final bagianPertama = bersih.split(',').first.trim();
+    return bagianPertama.isNotEmpty ? bagianPertama : bersih;
+  }
+
   @override
   Widget build(BuildContext context) {
     final titikCuaca = cuaca?.lokasiAnda;
@@ -484,13 +494,33 @@ class HeaderSesi extends StatelessWidget {
                               kategori: titikCuaca.kategori,
                               siang: titikCuaca.siang,
                               anginKmh: titikCuaca.anginKmh,
-                              ukuran: 22,
+                              ukuran: 24,
                             ),
-                            const SizedBox(width: 5),
-                            Text(
-                              '${titikCuaca.suhuC}°C',
-                              style: AppText.kecilTebal.copyWith(
-                                color: AppColors.teksTerbalik,
+                            const SizedBox(width: 6),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 92),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${titikCuaca.suhuC}°C',
+                                    style: AppText.kecilTebal.copyWith(
+                                      color: AppColors.teksTerbalik,
+                                      height: 1.05,
+                                    ),
+                                  ),
+                                  Text(
+                                    _namaDaerahSingkat(titikCuaca.nama),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppText.mikro.copyWith(
+                                      color: AppColors.teksTerbalikSekunder,
+                                      fontSize: 9.5,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
