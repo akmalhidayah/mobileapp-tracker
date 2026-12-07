@@ -16,28 +16,31 @@ import '../features/debug/layar_debug.dart';
 import '../features/galeri/layar_galeri.dart';
 export 'nama_rute.dart';
 
+Widget bangunLayarRute(BuildContext context, RouteSettings pengaturan) {
+  final nama = AppScope.of(
+    context,
+  ).lindungiRute(pengaturan.name ?? NamaRute.awal);
+  final argumen = pengaturan.arguments;
+  return switch (nama) {
+    NamaRute.awal => const LayarAwal(),
+    NamaRute.persetujuan => const LayarPersetujuan(),
+    NamaRute.kesiapan => const LayarKesiapan(),
+    NamaRute.pilihTruk => const LayarPilihTruk(),
+    NamaRute.beranda => const LayarBeranda(),
+    NamaRute.profil => const LayarProfil(),
+    NamaRute.sesi => const LayarSesi(),
+    NamaRute.peta => const LayarPeta(),
+    NamaRute.ringkasan => LayarRingkasan(
+      idSesi: argumen is String ? argumen : null,
+    ),
+    NamaRute.riwayat => const LayarRiwayatSesi(),
+    NamaRute.debug => const LayarDebug(),
+    NamaRute.galeri => const LayarGaleri(),
+    _ => const LayarAwal(bukaLogin: true),
+  };
+}
+
 Route<dynamic> buatRute(RouteSettings pengaturan) => MaterialPageRoute<void>(
   settings: pengaturan,
-  builder: (context) {
-    final nama = AppScope.of(context)
-        .lindungiRute(pengaturan.name ?? NamaRute.awal);
-    final argumen = pengaturan.arguments;
-    return switch (nama) {
-      NamaRute.awal => const LayarAwal(),
-      NamaRute.persetujuan => const LayarPersetujuan(),
-      NamaRute.kesiapan => const LayarKesiapan(),
-      NamaRute.pilihTruk => const LayarPilihTruk(),
-      NamaRute.beranda => const LayarBeranda(),
-      NamaRute.profil => const LayarProfil(),
-      NamaRute.sesi => const LayarSesi(),
-      NamaRute.peta => const LayarPeta(),
-      NamaRute.ringkasan => LayarRingkasan(
-        idSesi: argumen is String ? argumen : null,
-      ),
-      NamaRute.riwayat => const LayarRiwayatSesi(),
-      NamaRute.debug => const LayarDebug(),
-      NamaRute.galeri => const LayarGaleri(),
-      _ => const LayarAwal(bukaLogin: true),
-    };
-  },
+  builder: (context) => bangunLayarRute(context, pengaturan),
 );

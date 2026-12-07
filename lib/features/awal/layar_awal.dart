@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/nama_rute.dart';
@@ -6,13 +9,12 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_space.dart';
 import '../../core/theme/app_text.dart';
-import '../../core/theme/app_ukuran.dart';
 import '../../core/widgets/komponen.dart';
 import '../../core/widgets/visual_identitas.dart';
 import '../../data/services/akun_sopir_api.dart';
 import '../masuk/layar_masuk.dart';
 
-/// Halaman pembuka sebelum pengguna masuk dengan nomor HP/PIN atau akun Google.
+/// Halaman pembuka / Onboarding ("Tracker Go Tonasa") sebelum pengguna masuk.
 class LayarAwal extends StatefulWidget {
   const LayarAwal({super.key, this.bukaLogin = false});
   final bool bukaLogin;
@@ -22,7 +24,16 @@ class LayarAwal extends StatefulWidget {
 }
 
 class _LayarAwalState extends State<LayarAwal> {
-  bool _loginTerbuka = false;
+  static const List<String> _daftarAset = [
+    'assets/images/bg_tonasa.png',
+    'assets/images/char_sopir.png',
+    'assets/images/icon_app.png',
+    'assets/images/logo_sig_tonasa.png',
+    'assets/images/truk_tonasa.png',
+  ];
+
+  bool _isLoginSheetOpen = false;
+  bool _sudahPrecache = false;
   int _ketukLogo = 0;
 
   @override
@@ -37,19 +48,35 @@ class _LayarAwalState extends State<LayarAwal> {
     }
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_sudahPrecache) {
+      _sudahPrecache = true;
+      for (final path in _daftarAset) {
+        unawaited(
+          precacheImage(AssetImage(path), context, onError: (_, _) {}),
+        );
+      }
+    }
+  }
+
   Future<void> _bukaLogin() async {
-    if (_loginTerbuka) return;
-    setState(() => _loginTerbuka = true);
+    if (_isLoginSheetOpen) return;
+    setState(() => _isLoginSheetOpen = true);
     try {
       final kurangiGerak = MediaQuery.disableAnimationsOf(context);
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        useSafeArea: true,
+        useSafeArea: false,
         showDragHandle: false,
+        elevation: 0,
         backgroundColor: AppColors.permukaan,
-        barrierColor: AppColors.unguBrandTua.withValues(alpha: 0.24),
-        shape: const RoundedRectangleBorder(borderRadius: AppRadius.brLogin),
+        barrierColor: AppColors.transparan,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        ),
         clipBehavior: Clip.antiAlias,
         constraints: BoxConstraints(
           minWidth: MediaQuery.sizeOf(context).width,
@@ -58,15 +85,15 @@ class _LayarAwalState extends State<LayarAwal> {
         sheetAnimationStyle: AnimationStyle(
           duration: kurangiGerak
               ? Duration.zero
-              : const Duration(milliseconds: 380),
+              : const Duration(milliseconds: 360),
           reverseDuration: kurangiGerak
               ? Duration.zero
-              : const Duration(milliseconds: 250),
+              : const Duration(milliseconds: 240),
         ),
         builder: (_) => const FormMasuk(),
       );
     } finally {
-      if (mounted) setState(() => _loginTerbuka = false);
+      if (mounted) setState(() => _isLoginSheetOpen = false);
     }
   }
 
@@ -78,281 +105,328 @@ class _LayarAwalState extends State<LayarAwal> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.unguBrandTua,
-    body: Stack(
-      fit: StackFit.expand,
-      children: [
-        const _LatarHeroAwal(),
-        SafeArea(
-          child: LayoutBuilder(
-            builder: (context, batas) => SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: batas.maxHeight),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpace.s24,
-                    AppSpace.s16,
-                    AppSpace.s24,
-                    AppSpace.s24,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: AppColors.permukaan.withValues(alpha: 0.95),
-                            borderRadius: AppRadius.brChip,
-                          ),
-                          child: LogoPerusahaan(
-                            ringkas: true,
-                            onTap: _bukaDebug,
-                          ),
+  Widget build(BuildContext context) {
+    final ukuranLayar = MediaQuery.sizeOf(context);
+    final kurangiGerak = MediaQuery.disableAnimationsOf(context);
+    final durasiTransisi = kurangiGerak
+        ? Duration.zero
+        : const Duration(milliseconds: 320);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        resizeToAvoidBottomInset: false,
+        backgroundColor: AppColors.awalGelapBawah,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Layer 1: Background pabrik silo & truk Semen Tonasa (sama persis di Awal & Login)
+            ExcludeSemantics(
+              child: IgnorePointer(
+                child: Image.asset(
+                  'assets/images/bg_tonasa.png',
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) =>
+                      const ColoredBox(color: AppColors.oranyeAwalInti),
+                ),
+              ),
+            ),
+
+            // Layer 3: Karakter 3D pekerja/sopir (memudar halus saat sheet login dibuka)
+            Positioned(
+              right: -6,
+              bottom: ukuranLayar.height * 0.20,
+              height: ukuranLayar.height * 0.62,
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: AnimatedSlide(
+                    offset: _isLoginSheetOpen
+                        ? const Offset(0, 0.07)
+                        : Offset.zero,
+                    duration: durasiTransisi,
+                    curve: Curves.easeInOutCubic,
+                    child: AnimatedScale(
+                      scale: _isLoginSheetOpen ? 0.94 : 1.0,
+                      duration: durasiTransisi,
+                      curve: Curves.easeInOutCubic,
+                      child: AnimatedOpacity(
+                        opacity: _isLoginSheetOpen ? 0.0 : 1.0,
+                        duration: durasiTransisi,
+                        curve: Curves.easeOut,
+                        child: Image.asset(
+                          'assets/images/char_sopir.png',
+                          fit: BoxFit.contain,
+                          alignment: Alignment.bottomRight,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
                         ),
                       ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(
-                          vertical: _loginTerbuka ? AppSpace.s16 : AppSpace.s32,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // Logo Ikon Aplikasi di tengah atas saat BottomSheet Login terbuka
+            IgnorePointer(
+              child: SafeArea(
+                child: Align(
+                  alignment: const Alignment(0, -0.60),
+                  child: AnimatedScale(
+                    scale: _isLoginSheetOpen ? 1.0 : 0.82,
+                    duration: durasiTransisi,
+                    curve: Curves.easeOutBack,
+                    child: AnimatedOpacity(
+                      opacity: _isLoginSheetOpen ? 1.0 : 0.0,
+                      duration: durasiTransisi,
+                      child: const _IkonAplikasiTonasa(ukuran: 110),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // Layer 4: Overlay gradasi hitam bawah (~55% tinggi layar dari bawah)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: ukuranLayar.height * 0.56,
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: _isLoginSheetOpen ? 0.0 : 1.0,
+                  duration: durasiTransisi,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          AppColors.transparan,
+                          AppColors.awalHitamPekat.withValues(alpha: 0.85),
+                          AppColors.awalGelapBawah,
+                        ],
+                        stops: const [0.0, 0.58, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // Layer 2: Badge kapsul putih SIG & Semen Tonasa di pojok kanan atas
+            SafeArea(
+              child: Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    top: AppSpace.s12,
+                    right: AppSpace.s24,
+                  ),
+                  child: _BadgeLogoSigTonasa(onTap: _bukaDebug),
+                ),
+              ),
+            ),
+
+            // Layer 5: Konten Onboarding bawah
+            SafeArea(
+              child: IgnorePointer(
+                ignoring: _isLoginSheetOpen,
+                child: AnimatedOpacity(
+                  opacity: _isLoginSheetOpen ? 0.0 : 1.0,
+                  duration: durasiTransisi,
+                  child: LayoutBuilder(
+                    builder: (context, batas) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: batas.maxHeight,
                         ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _LambangTracker(ukuran: _loginTerbuka ? 72 : 92),
-                            if (!_loginTerbuka) ...[
-                              const SizedBox(height: AppSpace.s24),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpace.s24,
+                            64,
+                            AppSpace.s24,
+                            AppSpace.s20,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const BannerPembaruanAplikasi(),
+                              const _IkonAplikasiTonasa(ukuran: 68),
+                              const SizedBox(height: AppSpace.s12),
                               Semantics(
                                 header: true,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Tracker Go',
+                                      style: AppText.judul.copyWith(
+                                        fontSize: 32,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.08,
+                                        color: AppColors.teksTerbalik,
+                                      ),
+                                    ),
+                                    Text(
+                                      'Tonasa',
+                                      style: AppText.judulBesar.copyWith(
+                                        fontSize: 52,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1.05,
+                                        letterSpacing: -0.8,
+                                        color: AppColors.teksTerbalik,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: AppSpace.s12),
+                              Text(
+                                'Pantau sesi kerja, rute, dan ritase armada secara real-time.',
+                                style: AppText.isi.copyWith(
+                                  fontSize: 15,
+                                  height: 1.4,
+                                  color: AppColors.awalTeksSekunder,
+                                ),
+                              ),
+                              const SizedBox(height: 28),
+                              _TombolMulaiOnboarding(onTap: _bukaLogin),
+                              const SizedBox(height: 18),
+                              Center(
                                 child: Text(
-                                  'Tracker Clinker\nTonasa',
+                                  'Versi $versiAplikasiSaatIni',
                                   textAlign: TextAlign.center,
-                                  style: AppText.judulBesar.copyWith(
-                                    color: AppColors.teksTerbalik,
+                                  style: AppText.mikro.copyWith(
+                                    fontSize: 13,
+                                    color: AppColors.awalTeksVersi,
                                   ),
                                 ),
                               ),
                             ],
-                          ],
+                          ),
                         ),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (!_loginTerbuka) const BannerPembaruanAplikasi(),
-                          FilledButton(
-                            onPressed: _loginTerbuka ? null : _bukaLogin,
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, AppUkuran.tombol),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpace.s24,
-                                vertical: AppSpace.s16,
-                              ),
-                              backgroundColor: AppColors.permukaan,
-                              foregroundColor: AppColors.unguBrand,
-                              disabledBackgroundColor: AppColors.permukaan
-                                  .withValues(alpha: 0.72),
-                              disabledForegroundColor: AppColors.unguBrand,
-                              shape: const StadiumBorder(),
-                              textStyle: AppText.tombol,
-                            ),
-                            child: const Text('Mulai'),
-                          ),
-                          const SizedBox(height: AppSpace.s12),
-                          GestureDetector(
-                            onTap: _loginTerbuka ? null : _bukaLogin,
-                            behavior: HitTestBehavior.opaque,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: AppSpace.s4,
-                              ),
-                              child: Text(
-                                'Sudah memiliki akun sopir? Ketuk untuk masuk',
-                                textAlign: TextAlign.center,
-                                style: AppText.mikro.copyWith(
-                                  color: AppColors.teksTerbalikSekunder,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpace.s8),
-                          Text(
-                            'Versi $versiAplikasiSaatIni',
-                            textAlign: TextAlign.center,
-                            style: AppText.mikro.copyWith(
-                              color: AppColors.teksTerbalikSekunder,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _LambangTracker extends StatelessWidget {
-  const _LambangTracker({required this.ukuran});
-  final double ukuran;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: ukuran,
-    height: ukuran,
-    padding: const EdgeInsets.all(6),
-    decoration: BoxDecoration(
-      color: AppColors.permukaan.withValues(alpha: 0.16),
-      borderRadius: BorderRadius.circular(ukuran * 0.3),
-      border: Border.all(
-        color: AppColors.permukaan.withValues(alpha: 0.34),
-        width: 1.4,
-      ),
-      boxShadow: [
-        BoxShadow(
-          color: AppColors.gelap.withValues(alpha: 0.28),
-          blurRadius: 24,
-          offset: const Offset(0, 10),
-        ),
-      ],
-    ),
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(ukuran * 0.24),
-      child: ColoredBox(
-        color: AppColors.permukaan,
-        child: Padding(
-          padding: const EdgeInsets.all(2),
-          child: Image.asset(
-            'assets/branding/app_icon.png',
-            fit: BoxFit.contain,
-            excludeFromSemantics: true,
-            errorBuilder: (_, _, _) => Container(
-              color: AppColors.aksen,
-              alignment: Alignment.center,
-              child: const Icon(
-                Icons.local_shipping_rounded,
-                size: AppUkuran.ikonBesar,
-                color: AppColors.permukaan,
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _LatarHeroAwal extends StatelessWidget {
-  const _LatarHeroAwal();
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: IgnorePointer(
-      child: ClipRect(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    AppColors.unguBrandTerang,
-                    AppColors.unguBrand,
-                    AppColors.unguBrandTua,
-                  ],
-                  stops: [0, 0.52, 1],
-                ),
-              ),
-            ),
-            Opacity(
-              opacity: 0.18,
-              child: Image.asset(
-                'assets/images/bg_start.png',
-                fit: BoxFit.cover,
-                alignment: Alignment.center,
-              ),
-            ),
-            Positioned(
-              top: -70,
-              left: -60,
-              child: _KapsulMiring(
-                lebar: 250,
-                tinggi: 112,
-                warna: AppColors.unguBrandAksen.withValues(alpha: 0.32),
-              ),
-            ),
-            Positioned(
-              top: 150,
-              right: -85,
-              child: _KapsulMiring(
-                lebar: 260,
-                tinggi: 108,
-                warna: AppColors.unguBrandAksen.withValues(alpha: 0.24),
-              ),
-            ),
-            Positioned(
-              bottom: 90,
-              left: -80,
-              child: _KapsulMiring(
-                lebar: 240,
-                tinggi: 98,
-                warna: AppColors.unguBrandAksen.withValues(alpha: 0.2),
-              ),
-            ),
-            Positioned(top: 46, left: 24, child: _GarisMiring(panjang: 120)),
-            Positioned(top: 68, right: 28, child: _GarisMiring(panjang: 140)),
-            Positioned(
-              bottom: 180,
-              right: 20,
-              child: _GarisMiring(panjang: 115),
-            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _BadgeLogoSigTonasa extends StatelessWidget {
+  const _BadgeLogoSigTonasa({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    child: Image.asset(
+      'assets/images/logo_sig_tonasa.png',
+      height: 40,
+      fit: BoxFit.contain,
+      semanticLabel: 'SIG dan Semen Tonasa',
+      errorBuilder: (_, _, _) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.permukaan.withValues(alpha: 0.96),
+          borderRadius: AppRadius.brChip,
+        ),
+        child: const LogoPerusahaan(ringkas: true),
+      ),
     ),
   );
 }
 
-class _KapsulMiring extends StatelessWidget {
-  const _KapsulMiring({
-    required this.lebar,
-    required this.tinggi,
-    required this.warna,
-  });
-  final double lebar;
-  final double tinggi;
-  final Color warna;
+class _IkonAplikasiTonasa extends StatelessWidget {
+  const _IkonAplikasiTonasa({required this.ukuran});
+  final double ukuran;
 
   @override
-  Widget build(BuildContext context) => Transform.rotate(
-    angle: -0.68,
-    child: Container(
-      width: lebar,
-      height: tinggi,
-      decoration: BoxDecoration(color: warna, borderRadius: AppRadius.brChip),
+  Widget build(BuildContext context) => Image.asset(
+    'assets/images/icon_app.png',
+    width: ukuran,
+    height: ukuran,
+    fit: BoxFit.contain,
+    gaplessPlayback: true,
+    excludeFromSemantics: true,
+    errorBuilder: (_, _, _) => Container(
+      width: ukuran,
+      height: ukuran,
+      decoration: BoxDecoration(
+        color: AppColors.aksen,
+        borderRadius: BorderRadius.circular(ukuran * 0.24),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.local_shipping_rounded,
+        size: ukuran * 0.48,
+        color: AppColors.permukaan,
+      ),
     ),
   );
 }
 
-class _GarisMiring extends StatelessWidget {
-  const _GarisMiring({required this.panjang});
-  final double panjang;
+class _TombolMulaiOnboarding extends StatelessWidget {
+  const _TombolMulaiOnboarding({required this.onTap});
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Transform.rotate(
-    angle: -0.68,
-    child: Container(
-      width: panjang,
-      height: 1.2,
-      color: AppColors.teksTerbalik.withValues(alpha: 0.16),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Material(
+      color: AppColors.permukaan,
+      elevation: 0,
+      borderRadius: BorderRadius.circular(30),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(30),
+        child: SizedBox(
+          width: double.infinity,
+          height: 58,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 60),
+                child: Text(
+                  'Mulai',
+                  textAlign: TextAlign.center,
+                  style: AppText.tombol.copyWith(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.oranyeMulaiTua,
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 7,
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    color: AppColors.oranyeMulaiTua,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.keyboard_double_arrow_right_rounded,
+                    color: AppColors.teksTerbalik,
+                    size: 24,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 }

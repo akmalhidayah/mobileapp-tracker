@@ -28,10 +28,42 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: skema,
-      scaffoldBackgroundColor: AppColors.latar,
-      canvasColor: AppColors.latar,
+      scaffoldBackgroundColor: AppColors.latarBeranda,
+      canvasColor: AppColors.latarBeranda,
       dividerColor: AppColors.garis,
       splashFactory: InkRipple.splashFactory,
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.permukaan,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.s16,
+          vertical: 14,
+        ),
+        labelStyle: AppText.kecil,
+        hintStyle: AppText.kecil,
+        prefixIconColor: AppColors.oranyeTombolMasuk,
+        suffixIconColor: AppColors.teksSekunder,
+        border: const OutlineInputBorder(
+          borderRadius: AppRadius.brInput,
+          borderSide: BorderSide(color: AppColors.garis),
+        ),
+        enabledBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.brInput,
+          borderSide: BorderSide(color: AppColors.garis),
+        ),
+        focusedBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.brInput,
+          borderSide: BorderSide(color: AppColors.oranyeTombolMasuk, width: 1.6),
+        ),
+        errorBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.brInput,
+          borderSide: BorderSide(color: AppColors.bahaya),
+        ),
+        focusedErrorBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.brInput,
+          borderSide: BorderSide(color: AppColors.bahaya, width: 1.6),
+        ),
+      ),
       textTheme: TextTheme(
         displaySmall: AppText.angkaBesar,
         headlineLarge: AppText.judulBesar,
@@ -51,7 +83,7 @@ abstract final class AppTheme {
         size: AppUkuran.ikon,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.latar,
+        backgroundColor: AppColors.latarBeranda,
         foregroundColor: AppColors.teks,
         elevation: 0,
         scrolledUnderElevation: 0,

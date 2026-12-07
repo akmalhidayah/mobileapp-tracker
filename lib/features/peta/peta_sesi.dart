@@ -64,10 +64,14 @@ class PetaSesi extends StatefulWidget {
     required this.tileGagal,
     this.penuh = false,
     this.onPerbesar,
+    this.paddingKontrol = EdgeInsets.zero,
+    this.tampilkanKredit = true,
   });
   final SnapshotSesi snapshot;
   final bool tileGagal, penuh;
   final VoidCallback? onPerbesar;
+  final EdgeInsets paddingKontrol;
+  final bool tampilkanKredit;
   @override
   State<PetaSesi> createState() => PetaSesiState();
 }
@@ -87,6 +91,7 @@ class PetaSesiState extends State<PetaSesi> {
   final _controller = MapController();
   bool _siap = false, _ikuti = true, _gagal = false;
   bool _legendaTerbuka = false, _putarIkutiArah = false;
+  bool _pemilihGayaMiniTerbuka = false;
   double _rotasiDerajat = 0;
   double? _arahTrukTerakhir;
   int _percobaan = 0;
@@ -181,6 +186,7 @@ class PetaSesiState extends State<PetaSesi> {
     final state = AppScope.baca(context);
     setState(() {
       _gagal = false;
+      _pemilihGayaMiniTerbuka = false;
       _percobaan++;
     });
     state.modePeta = gaya.kode;
@@ -206,11 +212,11 @@ class PetaSesiState extends State<PetaSesi> {
           ...state.ruteHauling.garis,
           for (final area in state.areaOperasi) ...area.poligon,
         ]),
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppSpace.s32,
+          AppSpace.s32 + widget.paddingKontrol.top,
           AppSpace.s32,
-          AppSpace.s32,
-          AppSpace.s20 * 4,
+          AppSpace.s32 + widget.paddingKontrol.bottom + AppSpace.s24,
         ),
       ),
     );
@@ -242,47 +248,13 @@ class PetaSesiState extends State<PetaSesi> {
     final gagal = widget.tileGagal || _gagal || KonfigurasiPeta.tanpaTile;
     final bannerTampil = gagal || p == null || !s.lokasiTersedia;
     final arahTruk = _hitungArahTruk(s, state.areaMuat, state.areaBongkar);
-    return Column(
-      children: [
-        if (widget.penuh)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.s8,
-              0,
-              AppSpace.s8,
-              AppSpace.s4,
-            ),
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpace.s4,
-              runSpacing: AppSpace.s4,
-              children: [
-                TombolPeta(
-                  label: _ikuti ? 'Mengikuti truk' : 'Ikuti saya',
-                  ikon: Icons.my_location_rounded,
-                  aktif: _ikuti,
-                  onTap: ikuti,
-                ),
-                TombolPeta(
-                  label: 'Lihat seluruh rute',
-                  ikon: Icons.route_rounded,
-                  onTap: seluruhRute,
-                ),
-                PemilihGayaPeta(
-                  gaya: gaya,
-                  nonaktif: widget.tileGagal || KonfigurasiPeta.tanpaTile,
-                  onPilih: _pilihGaya,
-                ),
-              ],
-            ),
-          ),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, batas) => Stack(
-              fit: StackFit.expand,
-              children: [
-                FlutterMap(
+    return LayoutBuilder(
+      builder: (context, batas) {
+        final offsetAtasPenuh = widget.penuh ? 84.0 : 0.0;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            FlutterMap(
                   mapController: _controller,
                   options: MapOptions(
                     initialCenter: p?.posisi ?? rute.first,
@@ -445,25 +417,44 @@ class PetaSesiState extends State<PetaSesi> {
                     ),
                   ],
                 ),
-                if (!widget.penuh && !bannerTampil)
+                if (widget.penuh)
                   Positioned(
-                    top: AppSpace.s8,
-                    left: AppSpace.s8,
-                    child: TombolPeta(
-                      label: 'Satelit',
-                      ikon: Icons.satellite_alt_rounded,
-                      aktif: modeSatelit,
-                      onTap: () => _pilihGaya(
-                        modeSatelit
-                            ? GayaPetaDasar.ringkas
-                            : GayaPetaDasar.satelit,
-                      ),
+                    top: AppSpace.s8 + widget.paddingKontrol.top,
+                    left: AppSpace.s8 + widget.paddingKontrol.left,
+                    right: AppSpace.s8 + widget.paddingKontrol.right,
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        TombolPeta(
+                          label: _ikuti ? 'Mengikuti truk' : 'Ikuti saya',
+                          ikon: Icons.my_location_rounded,
+                          aktif: _ikuti,
+                          onTap: ikuti,
+                        ),
+                        TombolPeta(
+                          label: 'Lihat seluruh rute',
+                          ikon: Icons.route_rounded,
+                          onTap: seluruhRute,
+                        ),
+                        PemilihGayaPeta(
+                          gaya: gaya,
+                          nonaktif:
+                              widget.tileGagal || KonfigurasiPeta.tanpaTile,
+                          onPilih: _pilihGaya,
+                        ),
+                      ],
                     ),
                   ),
                 if (!bannerTampil || widget.penuh)
                   Positioned(
-                    top: bannerTampil ? 72 : AppSpace.s8,
-                    right: AppSpace.s8,
+                    top:
+                        (bannerTampil ? 72 : AppSpace.s8) +
+                        widget.paddingKontrol.top +
+                        offsetAtasPenuh,
+                    right: AppSpace.s8 + widget.paddingKontrol.right,
                     child: TombolKompasPeta(
                       rotasiDerajat: _rotasiDerajat,
                       mengikutiArah: _putarIkutiArah,
@@ -471,9 +462,9 @@ class PetaSesiState extends State<PetaSesi> {
                     ),
                   ),
                 Positioned(
-                  left: AppSpace.s8,
-                  right: AppSpace.s8,
-                  bottom: AppSpace.s8,
+                  left: AppSpace.s8 + widget.paddingKontrol.left,
+                  right: AppSpace.s8 + widget.paddingKontrol.right,
+                  bottom: AppSpace.s8 + widget.paddingKontrol.bottom,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -481,7 +472,7 @@ class PetaSesiState extends State<PetaSesi> {
                       if (widget.penuh && _legendaTerbuka)
                         LegendaPeta(
                           warnaTruk: warnaVendor,
-                          tinggiMaks: batas.maxHeight * .5,
+                          tinggiMaks: batas.maxHeight * .42,
                         ),
                       if (widget.penuh)
                         Semantics(
@@ -500,26 +491,65 @@ class PetaSesiState extends State<PetaSesi> {
                       else if (widget.onPerbesar != null)
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: TombolPeta(
-                            label: 'Perbesar peta',
-                            ikon: Icons.open_in_full_rounded,
-                            onTap: widget.onPerbesar,
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              TombolPeta(
+                                label: 'Perbesar peta',
+                                ikon: Icons.open_in_full_rounded,
+                                onTap: widget.onPerbesar,
+                              ),
+                              if (!bannerTampil) ...[
+                                TombolPeta(
+                                  label: 'Mode peta (${gaya.label})',
+                                  ikon: modeSatelit
+                                      ? Icons.satellite_alt_rounded
+                                      : Icons.layers_outlined,
+                                  hanyaIkon: true,
+                                  aktif:
+                                      _pemilihGayaMiniTerbuka || modeSatelit,
+                                  onTap: () => setState(
+                                    () => _pemilihGayaMiniTerbuka =
+                                        !_pemilihGayaMiniTerbuka,
+                                  ),
+                                ),
+                                if (_pemilihGayaMiniTerbuka)
+                                  PemilihGayaPeta(
+                                    gaya: gaya,
+                                    nonaktif:
+                                        widget.tileGagal ||
+                                        KonfigurasiPeta.tanpaTile,
+                                    onPilih: _pilihGaya,
+                                  ),
+                              ],
+                            ],
                           ),
                         ),
-                      KreditPeta(satelit: modeSatelit),
+                      if (widget.penuh || widget.tampilkanKredit) ...[
+                        const SizedBox(height: 4),
+                        KreditPeta(satelit: modeSatelit),
+                      ],
                     ],
                   ),
                 ),
                 if (bannerTampil)
                   Positioned(
-                    top: AppSpace.s8,
-                    left: AppSpace.s8,
-                    right: AppSpace.s8,
+                    top:
+                        AppSpace.s8 +
+                        widget.paddingKontrol.top +
+                        offsetAtasPenuh,
+                    left: AppSpace.s8 + widget.paddingKontrol.left,
+                    right: AppSpace.s8 + widget.paddingKontrol.right,
                     child: Container(
                       padding: const EdgeInsets.all(AppSpace.s8),
-                      decoration: const BoxDecoration(
-                        color: AppColors.permukaan,
-                        borderRadius: AppRadius.brKecil,
+                      decoration: BoxDecoration(
+                        color: AppColors.sesiKacaTerang,
+                        borderRadius: AppRadius.brInput,
+                        border: Border.all(
+                          color: AppColors.sesiGarisKacaTerang,
+                        ),
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -547,11 +577,9 @@ class PetaSesiState extends State<PetaSesi> {
                     ),
                   ),
               ],
-            ),
-          ),
-        ),
-      ],
-    );
+            );
+          },
+        );
   }
 }
 

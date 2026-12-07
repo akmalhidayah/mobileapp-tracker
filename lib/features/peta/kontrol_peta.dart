@@ -51,17 +51,16 @@ class TombolPeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gaya = OutlinedButton.styleFrom(
-      elevation: 1,
-      shadowColor: AppColors.tirai,
-      backgroundColor: aktif ? AppColors.aksenLembut : AppColors.permukaan,
+      elevation: 0,
+      backgroundColor: aktif ? AppColors.p2hKartuAktif : AppColors.sesiKacaTerang,
       foregroundColor: aktif ? AppColors.aksenTeks : AppColors.teks,
-      side: const BorderSide(color: AppColors.garis),
-      padding: EdgeInsets.symmetric(horizontal: hanyaIkon ? 0 : AppSpace.s8),
-      minimumSize: const Size(AppUkuran.targetSentuh, 34),
-      tapTargetSize: MaterialTapTargetSize.padded,
-      shape: const RoundedRectangleBorder(
-        borderRadius: AppRadius.brTombolKecil,
+      side: BorderSide(
+        color: aktif ? AppColors.oranyeTombolMasuk : AppColors.sesiGarisKacaTerang,
       ),
+      padding: EdgeInsets.symmetric(horizontal: hanyaIkon ? 0 : 10),
+      minimumSize: const Size(38, 36),
+      tapTargetSize: MaterialTapTargetSize.padded,
+      shape: const StadiumBorder(),
       textStyle: AppText.kecilTebal,
     );
     final gambar = Icon(ikon, size: AppUkuran.ikonKecil);
@@ -93,16 +92,14 @@ class PemilihGayaPeta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: AppColors.permukaan,
-    elevation: 1,
-    shadowColor: AppColors.tirai,
-    shape: const RoundedRectangleBorder(
-      borderRadius: AppRadius.brTombolKecil,
-      side: BorderSide(color: AppColors.garis),
+    color: AppColors.sesiKacaTerang,
+    elevation: 0,
+    shape: const StadiumBorder(
+      side: BorderSide(color: AppColors.sesiGarisKacaTerang),
     ),
     clipBehavior: Clip.antiAlias,
     child: Padding(
-      padding: const EdgeInsets.all(2),
+      padding: const EdgeInsets.all(3),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -134,16 +131,16 @@ class _ItemGayaPeta extends StatelessWidget {
     button: true,
     selected: aktif,
     child: InkWell(
-      borderRadius: AppRadius.brKecil,
+      borderRadius: AppRadius.brChip,
       onTap: onTap,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: aktif ? AppColors.unguBrand : AppColors.transparan,
-          borderRadius: AppRadius.brKecil,
+          color: aktif ? AppColors.oranyeTombolMasuk : AppColors.transparan,
+          borderRadius: AppRadius.brChip,
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.s8,
+            horizontal: 10,
             vertical: 6,
           ),
           child: Text(
@@ -185,13 +182,14 @@ class TombolKompasPeta extends StatelessWidget {
     return Tooltip(
       message: pesan,
       child: Material(
-        color: mengikutiArah ? AppColors.aksenLembut : AppColors.permukaan,
-        elevation: 1.5,
-        shadowColor: AppColors.tirai,
+        color: mengikutiArah ? AppColors.p2hKartuAktif : AppColors.sesiKacaTerang,
+        elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.brTombolKecil,
+          borderRadius: AppRadius.brKartu,
           side: BorderSide(
-            color: mengikutiArah ? AppColors.aksenGaris : AppColors.garis,
+            color: mengikutiArah
+                ? AppColors.oranyeTombolMasuk
+                : AppColors.sesiGarisKacaTerang,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -299,8 +297,11 @@ class LegendaPeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: AppColors.permukaan,
-    elevation: 3,
-    borderRadius: AppRadius.brInput,
+    elevation: 0,
+    shape: const RoundedRectangleBorder(
+      borderRadius: AppRadius.brInput,
+      side: BorderSide(color: AppColors.garis),
+    ),
     clipBehavior: Clip.antiAlias,
     child: ConstrainedBox(
       constraints: BoxConstraints(maxWidth: 290, maxHeight: tinggiMaks),

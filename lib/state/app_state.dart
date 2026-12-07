@@ -222,8 +222,7 @@ class AppState extends ChangeNotifier {
       return;
     }
     final api = _api;
-    final perangkat = _perangkat;
-    if (api == null || perangkat == null || !sudahMasuk) return;
+    if (api == null || !sudahMasuk) return;
     final kini = DateTime.now();
     if (!paksa &&
         _cuacaRute != null &&
@@ -237,7 +236,7 @@ class AppState extends ChangeNotifier {
       final posSesi = _sesi?.aktif == true ? _sesi?.posisi : null;
       final koordinat = posSesi != null
           ? (lat: posSesi.lat, lon: posSesi.lon)
-          : await perangkat.lokasiCuaca();
+          : await _perangkat?.lokasiCuaca();
       if (_dibuang) return;
       final hasil = await api.ambilCuacaRute(
         lat: koordinat?.lat,
@@ -260,7 +259,13 @@ class AppState extends ChangeNotifier {
 
   Future<void> periksaPembaruanAplikasi() async {
     final api = _api;
-    if (api == null || _perangkat == null || loginDemo || _dibuang) return;
+    if (api == null ||
+        _perangkat == null ||
+        loginDemo ||
+        _dibuang ||
+        defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
     final info = await api.periksaPembaruan();
     if (_dibuang) return;
     if (_pembaruanAplikasi != info) {
@@ -767,8 +772,14 @@ class AppState extends ChangeNotifier {
     return NamaRute.beranda;
   }
 
+  bool sedangAnimasiMasuk = false;
+
   String lindungiRute(String nama) {
     if (kDebugMode && (nama == NamaRute.debug || nama == NamaRute.galeri)) {
+      return nama;
+    }
+    if (sedangAnimasiMasuk &&
+        (nama == NamaRute.awal || nama == NamaRute.masuk)) {
       return nama;
     }
     if (!sudahMasuk) {

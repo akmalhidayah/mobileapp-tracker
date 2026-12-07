@@ -99,17 +99,18 @@ void main() {
         );
         await ketuk(t, 'Scan QR · simulasi DT-07');
         expect(find.byType(LayarBeranda), findsOneWidget);
-        final header = find.byType(AppBar);
-        final keluar = find.text('Keluar');
-        expect(keluar, findsOneWidget);
-        expect(find.descendant(of: header, matching: keluar), findsOneWidget);
-        expect(t.getCenter(keluar).dx, lessThan(t.getCenter(header).dx));
+        final profil = find.byTooltip('Profil');
+        expect(profil, findsOneWidget);
+        expect(
+          t.getCenter(profil).dx,
+          lessThan(t.getCenter(find.byType(LayarBeranda)).dx),
+        );
         expect(find.text('Tracker Truk'), findsNothing);
         expect(find.text('PT. Topabiring Trans Logistik'), findsNothing);
         await ketuk(t, 'Ganti');
         await ketuk(t, 'DT-03');
         expect(s.truk!.nomor, 'DT-03');
-        await ketuk(t, 'Mulai');
+        await ketuk(t, 'Mulai sesi kerja');
         expect(find.byType(LayarSesi), findsOneWidget);
         final id = s.sesi!.sessionId;
         f.maju();
@@ -167,8 +168,8 @@ void main() {
         final ringkasan = find.text('Riwayat sesi');
         final kesiapan = find.byType(ChipKesiapan);
         expect(
-          t.getCenter(ringkasan).dx,
-          greaterThan(t.getCenter(kesiapan).dx),
+          t.getCenter(kesiapan).dy,
+          lessThan(t.getTopLeft(find.byType(KartuTruk)).dy),
         );
         expect(
           t.getCenter(ringkasan).dy,
@@ -184,6 +185,8 @@ void main() {
         await t.tap(find.byTooltip('Kembali'));
         await t.pumpAndSettle();
         expect(find.byType(LayarBeranda), findsOneWidget);
+        await t.tap(find.byTooltip('Profil'));
+        await t.pumpAndSettle();
         await ketuk(t, 'Keluar');
         expect(find.text('Yakin ingin keluar?'), findsOneWidget);
         expect(s.sudahMasuk, isTrue);

@@ -52,9 +52,12 @@ class AplikasiSupir extends StatefulWidget {
   }) {
     final modeDemo = demoOverride ?? _demo;
     final api = modeDemo ? null : (apiOverride ?? _apiAkun());
-    final androidAsli =
-        !modeDemo && !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-    final TrackingService layanan = switch ((modeDemo, api, androidAsli)) {
+    final mobileAsli =
+        !modeDemo &&
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    final TrackingService layanan = switch ((modeDemo, api, mobileAsli)) {
       (true, _, _) => FakeTrackingService(),
       (false, final api?, true) => NativeTrackingService(api: api),
       _ => PelacakanTidakTersediaService(),
@@ -62,7 +65,7 @@ class AplikasiSupir extends StatefulWidget {
     return AppState(
       layanan: layanan,
       apiAkun: api,
-      layananPerangkat: androidAsli ? const AndroidLayananPerangkat() : null,
+      layananPerangkat: mobileAsli ? const AndroidLayananPerangkat() : null,
       loginDemo: modeDemo,
     );
   }

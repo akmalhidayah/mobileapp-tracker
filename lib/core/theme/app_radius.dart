@@ -26,7 +26,7 @@ abstract final class AppRadius {
 
   /// Sudut atas bottom sheet.
   static const BorderRadius brLembarBawah = BorderRadius.vertical(
-    top: Radius.circular(kartuBesar),
+    top: Radius.circular(28),
   );
   static const BorderRadius brLogin = BorderRadius.vertical(
     top: Radius.circular(32),

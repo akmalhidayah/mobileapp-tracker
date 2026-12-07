@@ -17,7 +17,6 @@ class LayarPilihTruk extends StatefulWidget {
 }
 
 class _LayarPilihTrukState extends State<LayarPilihTruk> {
-  /// Pencarian baru berguna kalau armada vendor cukup banyak.
   static const int _batasPencarian = 6;
   String _kata = '';
 
@@ -27,6 +26,7 @@ class _LayarPilihTrukState extends State<LayarPilihTruk> {
     final vendor = s.supir?.vendor;
     if (vendor == null) return const SizedBox.shrink();
     final semua = s.daftarTruk;
+    final trukAktif = s.truk;
     final contohScan = semua.isEmpty
         ? null
         : semua.length > 1
@@ -47,32 +47,96 @@ class _LayarPilihTrukState extends State<LayarPilihTruk> {
     return Layar(
       judul: 'Pilih truk',
       judulVendorUtama: true,
-      kembali: s.truk != null,
+      logo: true,
+      kembali: trukAktif != null,
       children: [
         const BannerPembaruanAplikasi(),
-        Text('Truk yang Anda bawa', style: AppText.judul),
-        const SizedBox(height: AppSpace.s16),
-        KartuInfo(
-          warna: AppColors.aksenLembut,
+        Container(
+          padding: const EdgeInsets.all(AppSpace.s16),
+          decoration: BoxDecoration(
+            color: AppColors.permukaan,
+            borderRadius: AppRadius.brKartuBesar,
+            border: Border.all(color: AppColors.garis),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'ARMADA ${vendor.namaSingkat.toUpperCase()}',
-                style: AppText.penanda.copyWith(color: AppColors.aksenTeks),
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: const BoxDecoration(
+                      color: AppColors.aksenLembut,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.local_shipping_rounded,
+                      color: AppColors.oranyeTombolMasuk,
+                      size: 21,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.s12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ARMADA ${vendor.namaSingkat.toUpperCase()}',
+                          style: AppText.penanda.copyWith(
+                            color: AppColors.aksenTeks,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text('Truk yang Anda bawa', style: AppText.subjudul),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: AppSpace.s8),
-              const SizedBox(width: double.infinity, child: IlustrasiTruk()),
-              const SizedBox(height: AppSpace.s8),
-              Text('Truk angkut clinker', style: AppText.nomorTruk),
-              const SizedBox(height: AppSpace.s4),
-              Text(
-                'Ilustrasi kendaraan · pilih nomor unit di bawah.',
-                style: AppText.kecil,
+              const SizedBox(height: AppSpace.s12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Pilih nomor lambung kendaraan yang Anda operasikan hari ini.',
+                          style: AppText.kecil,
+                        ),
+                        if (trukAktif != null) ...[
+                          const SizedBox(height: AppSpace.s8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: const BoxDecoration(
+                              color: AppColors.gelap,
+                              borderRadius: AppRadius.brChip,
+                            ),
+                            child: Text(
+                              'Unit aktif · ${trukAktif.nomor}',
+                              style: AppText.mikro.copyWith(
+                                color: AppColors.teksTerbalik,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.s8),
+                  const IlustrasiTruk(tinggi: 82, lebar: 122),
+                ],
               ),
             ],
           ),
         ),
+        const SizedBox(height: AppSpace.s8),
         if (s.loginDemo)
           Tombol(
             contohScan == null
@@ -85,7 +149,7 @@ class _LayarPilihTrukState extends State<LayarPilihTruk> {
           Tombol(
             'Muat ulang penugasan',
             sekunder: true,
-            ikon: Icons.refresh,
+            ikon: Icons.refresh_rounded,
             onTap: s.akunSibuk
                 ? null
                 : () async {
@@ -95,9 +159,31 @@ class _LayarPilihTrukState extends State<LayarPilihTruk> {
                     }
                   },
           ),
-        if (s.pesanAkun case final pesan?) BannerPeringatan(pesan),
-        const SizedBox(height: AppSpace.s24),
-        Text('NOMOR LAMBUNG · ${semua.length} UNIT', style: AppText.penanda),
+        if (s.pesanAkun case final pesan?) ...[
+          const SizedBox(height: AppSpace.s12),
+          BannerPeringatan(pesan),
+        ],
+        const SizedBox(height: AppSpace.s20),
+        Row(
+          children: [
+            Expanded(child: Text('Daftar Armada', style: AppText.nomorTruk)),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.p2hKartuAktif,
+                borderRadius: AppRadius.brChip,
+                border: Border.all(color: AppColors.p2hGarisAktif),
+              ),
+              child: Text(
+                '${semua.length} unit',
+                style: AppText.mikro.copyWith(
+                  color: AppColors.aksenTeks,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: AppSpace.s12),
         if (semua.length > _batasPencarian) ...[
           TextField(
@@ -109,26 +195,37 @@ class _LayarPilihTrukState extends State<LayarPilihTruk> {
               hintStyle: AppText.kecil,
               prefixIcon: const Icon(
                 Icons.search_rounded,
-                color: AppColors.teksSekunder,
+                color: AppColors.oranyeTombolMasuk,
               ),
               filled: true,
               fillColor: AppColors.permukaan,
-              contentPadding: const EdgeInsets.all(AppSpace.s16),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.s16,
+                vertical: 14,
+              ),
               enabledBorder: const OutlineInputBorder(
-                borderRadius: AppRadius.brInput,
+                borderRadius: AppRadius.brChip,
                 borderSide: BorderSide(color: AppColors.garis),
               ),
               focusedBorder: const OutlineInputBorder(
-                borderRadius: AppRadius.brInput,
-                borderSide: BorderSide(color: AppColors.aksenTeks, width: 2),
+                borderRadius: AppRadius.brChip,
+                borderSide: BorderSide(
+                  color: AppColors.oranyeTombolMasuk,
+                  width: 1.6,
+                ),
               ),
             ),
           ),
           const SizedBox(height: AppSpace.s12),
         ],
         if (tampil.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.s16),
+          Container(
+            padding: const EdgeInsets.all(AppSpace.s20),
+            decoration: BoxDecoration(
+              color: AppColors.permukaan,
+              borderRadius: AppRadius.brKartuBesar,
+              border: Border.all(color: AppColors.garis),
+            ),
             child: Text(
               semua.isEmpty
                   ? 'Belum ada truk yang ditugaskan. Hubungi admin.'
@@ -141,6 +238,7 @@ class _LayarPilihTrukState extends State<LayarPilihTruk> {
           BarisTruk(
             truk: t,
             namaVendor: vendor.namaSingkat,
+            terpilih: trukAktif?.nomor == t.nomor,
             onTap: s.akunSibuk ? null : () => pilih(t),
           ),
       ],

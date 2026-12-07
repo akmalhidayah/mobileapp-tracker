@@ -1,6 +1,9 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
+import '../../app/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_space.dart';
@@ -12,6 +15,7 @@ import '../../data/dummy/dummy_data.dart';
 import '../../data/models/supir.dart';
 import '../../data/services/akun_sopir_api.dart';
 import '../../state/app_state.dart';
+import 'truck_login_button.dart';
 
 class FormMasuk extends StatefulWidget {
   const FormMasuk({super.key});
@@ -22,308 +26,400 @@ class FormMasuk extends StatefulWidget {
 class _FormMasukState extends State<FormMasuk> {
   final _form = GlobalKey<FormState>();
   final _hp = TextEditingController(), _pin = TextEditingController();
+  late final TapGestureRecognizer _tapHubungiAdmin = TapGestureRecognizer()
+    ..onTap = _infoHubungiAdmin;
   bool _sembunyikanPin = true;
+  LoginButtonState _buttonState = LoginButtonState.idle;
 
   @override
   void dispose() {
+    _tapHubungiAdmin.dispose();
     _hp.dispose();
     _pin.dispose();
     super.dispose();
   }
 
+  void _infoHubungiAdmin() {
+    if (!mounted) return;
+    pesan(
+      context,
+      'Hubungi admin ekspeditur atau pusat pantau PT Semen Tonasa untuk reset PIN.',
+    );
+  }
+
+  void _pindahHalusKeTujuan(String ruteTujuan, {required bool kurangiGerak}) {
+    final pengaturan = RouteSettings(name: ruteTujuan);
+    Navigator.of(context).pushAndRemoveUntil(
+      PageRouteBuilder<void>(
+        settings: pengaturan,
+        transitionDuration: kurangiGerak
+            ? Duration.zero
+            : const Duration(milliseconds: 340),
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (ctx, _, _) => bangunLayarRute(ctx, pengaturan),
+        transitionsBuilder: (_, animasi, _, child) => FadeTransition(
+          opacity: CurvedAnimation(
+            parent: animasi,
+            curve: Curves.easeOutCubic,
+          ),
+          child: child,
+        ),
+      ),
+      (_) => false,
+    );
+  }
+
   Future<void> _masuk({bool google = false}) async {
+    if (_buttonState != LoginButtonState.idle) return;
     if (!google && _form.currentState?.validate() != true) return;
     FocusScope.of(context).unfocus();
+
     final state = AppScope.baca(context);
-    final berhasil = google
-        ? await state.masukGoogle()
-        : await state.masuk(noHp: _hp.text, pin: _pin.text);
-    if (!mounted || !berhasil) return;
-    _pin.clear();
-    buka(context, state.ruteSemestinya, ganti: true);
+    final kurangiGerak = MediaQuery.disableAnimationsOf(context);
+
+    if (google) {
+      state.sedangAnimasiMasuk = true;
+      try {
+        final berhasil = await state.masukGoogle();
+        if (!mounted || !berhasil) return;
+        _pin.clear();
+      } finally {
+        state.sedangAnimasiMasuk = false;
+      }
+      _pindahHalusKeTujuan(state.ruteSemestinya, kurangiGerak: kurangiGerak);
+      return;
+    }
+
+    state.sedangAnimasiMasuk = true;
+    setState(() => _buttonState = LoginButtonState.loading);
+    try {
+      final mulai = DateTime.now();
+      final berhasil = await state.masuk(noHp: _hp.text, pin: _pin.text);
+      if (!mounted) return;
+
+      if (!kurangiGerak) {
+        final selisih = DateTime.now().difference(mulai);
+        const durasiMinLoading = Duration(milliseconds: 900);
+        if (selisih < durasiMinLoading) {
+          await Future<void>.delayed(durasiMinLoading - selisih);
+          if (!mounted) return;
+        }
+      }
+
+      if (!berhasil) {
+        setState(() => _buttonState = LoginButtonState.idle);
+        return;
+      }
+
+      _pin.clear();
+      setState(() => _buttonState = LoginButtonState.success);
+
+      if (!kurangiGerak) {
+        await Future<void>.delayed(const Duration(milliseconds: 760));
+        if (!mounted) return;
+      }
+    } finally {
+      state.sedangAnimasiMasuk = false;
+    }
+    _pindahHalusKeTujuan(state.ruteSemestinya, kurangiGerak: kurangiGerak);
   }
 
   OutlineInputBorder _bingkaiInput(Color warna, {double tebal = 1.2}) =>
       OutlineInputBorder(
-        borderRadius: AppRadius.brChip,
+        borderRadius: BorderRadius.circular(30),
         borderSide: BorderSide(color: warna, width: tebal),
       );
 
   Widget _kolom({
-    required String label,
+    required String hint,
     required IconData ikon,
     required TextEditingController isi,
     required bool pin,
+    required bool aktif,
     required String? Function(String?) validator,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: AppSpace.s12),
-    child: TextFormField(
-      controller: isi,
-      obscureText: pin && _sembunyikanPin,
-      keyboardType: pin ? TextInputType.number : TextInputType.phone,
-      textInputAction: pin ? TextInputAction.done : TextInputAction.next,
-      onFieldSubmitted: (_) {
-        if (pin) _masuk();
-      },
-      autocorrect: false,
-      enableSuggestions: false,
-      validator: validator,
-      style: AppText.isi,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Padding(
-          padding: const EdgeInsets.only(
-            left: AppSpace.s16,
-            right: AppSpace.s8,
-          ),
-          child: Icon(ikon, color: AppColors.unguBrand, size: 21),
-        ),
-        prefixIconConstraints: const BoxConstraints(minWidth: 48),
-        suffixIcon: pin
-            ? Padding(
-                padding: const EdgeInsets.only(right: AppSpace.s8),
-                child: IconButton(
-                  tooltip: _sembunyikanPin
-                      ? 'Tampilkan PIN'
-                      : 'Sembunyikan PIN',
-                  onPressed: () =>
-                      setState(() => _sembunyikanPin = !_sembunyikanPin),
-                  icon: Icon(
-                    _sembunyikanPin
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    color: AppColors.teksSekunder,
-                    size: 20,
-                  ),
-                ),
-              )
-            : null,
-        filled: true,
-        fillColor: AppColors.permukaan,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.s20,
-          vertical: AppSpace.s16,
-        ),
-        border: _bingkaiInput(AppColors.garisKuat),
-        enabledBorder: _bingkaiInput(AppColors.garisKuat),
-        focusedBorder: _bingkaiInput(AppColors.unguBrand, tebal: 2),
-        errorBorder: _bingkaiInput(AppColors.bahaya),
-        focusedErrorBorder: _bingkaiInput(AppColors.bahaya, tebal: 2),
+  }) => TextFormField(
+    controller: isi,
+    enabled: aktif,
+    obscureText: pin && _sembunyikanPin,
+    keyboardType: pin ? TextInputType.number : TextInputType.phone,
+    textInputAction: pin ? TextInputAction.done : TextInputAction.next,
+    maxLength: pin ? 6 : null,
+    inputFormatters: pin
+        ? [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(6),
+          ]
+        : null,
+    onFieldSubmitted: (_) {
+      if (pin && aktif) _masuk();
+    },
+    autocorrect: false,
+    enableSuggestions: false,
+    validator: validator,
+    style: AppText.isi,
+    decoration: InputDecoration(
+      hintText: hint,
+      counterText: '',
+      prefixIcon: Padding(
+        padding: const EdgeInsets.only(left: AppSpace.s16, right: AppSpace.s8),
+        child: Icon(ikon, color: AppColors.oranyeMulaiTua, size: 21),
       ),
+      prefixIconConstraints: const BoxConstraints(minWidth: 48),
+      suffixIcon: pin
+          ? Padding(
+              padding: const EdgeInsets.only(right: AppSpace.s8),
+              child: IconButton(
+                tooltip: _sembunyikanPin ? 'Tampilkan PIN' : 'Sembunyikan PIN',
+                onPressed: aktif
+                    ? () => setState(() => _sembunyikanPin = !_sembunyikanPin)
+                    : null,
+                icon: Icon(
+                  _sembunyikanPin
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: AppColors.teksSekunder,
+                  size: 20,
+                ),
+              ),
+            )
+          : null,
+      filled: true,
+      fillColor: AppColors.permukaan,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.s20,
+        vertical: AppSpace.s16,
+      ),
+      border: _bingkaiInput(AppColors.abuGarisInputLogin),
+      enabledBorder: _bingkaiInput(AppColors.abuGarisInputLogin),
+      disabledBorder: _bingkaiInput(
+        AppColors.abuGarisInputLogin.withValues(alpha: 0.65),
+      ),
+      focusedBorder: _bingkaiInput(AppColors.oranyeTombolAnimasi, tebal: 1.8),
+      errorBorder: _bingkaiInput(AppColors.bahaya),
+      focusedErrorBorder: _bingkaiInput(AppColors.bahaya, tebal: 1.8),
     ),
   );
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    return AnimatedPadding(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(
-          AppSpace.s24,
-          AppSpace.s12,
-          AppSpace.s24,
-          AppSpace.s24,
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: 36,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 4,
-                      decoration: const BoxDecoration(
-                        color: AppColors.garisKuat,
-                        borderRadius: AppRadius.brChip,
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: IconButton(
-                        tooltip: 'Tutup login',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: state.akunSibuk
-                            ? null
-                            : () => Navigator.pop(context),
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          color: AppColors.teksSekunder,
+    final terkunci =
+        _buttonState != LoginButtonState.idle || state.akunSibuk;
+
+    return ColoredBox(
+      color: AppColors.permukaan,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.s24,
+            AppSpace.s12,
+            AppSpace.s24,
+            AppSpace.s24,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 36,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 4,
+                        decoration: const BoxDecoration(
+                          color: AppColors.garisKuat,
+                          borderRadius: AppRadius.brChip,
                         ),
                       ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: IconButton(
+                          tooltip: 'Tutup login',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: terkunci
+                              ? null
+                              : () => Navigator.pop(context),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: AppColors.teksSekunder,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpace.s4),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Halo, Sopir!',
+                    textAlign: TextAlign.center,
+                    style: AppText.judul.copyWith(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.cokelatJudulLogin,
                     ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpace.s4),
-              Semantics(
-                header: true,
-                child: Text(
-                  'Halo, Sopir!',
+                const SizedBox(height: 6),
+                Text(
+                  'Masuk dengan nomor HP & PIN operasional Anda.',
                   textAlign: TextAlign.center,
-                  style: AppText.judul.copyWith(color: AppColors.unguBrand),
+                  style: AppText.isi.copyWith(
+                    fontSize: 14,
+                    color: AppColors.abuSubjudulLogin,
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpace.s8),
-              Text(
-                'Masuk dengan nomor HP & PIN operasional Anda.',
-                textAlign: TextAlign.center,
-                style: AppText.kecil,
-              ),
-              const SizedBox(height: AppSpace.s24),
-              const BannerPembaruanAplikasi(),
-              if (!state.loginTersedia)
-                const BannerPeringatan(
-                  'Server login belum dikonfigurasi. Hubungi admin.',
-                )
-              else
-                Form(
-                  key: _form,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                const SizedBox(height: AppSpace.s20),
+                const BannerPembaruanAplikasi(),
+                if (!state.loginTersedia)
+                  const BannerPeringatan(
+                    'Server login belum dikonfigurasi. Hubungi admin.',
+                  )
+                else
+                  Form(
+                    key: _form,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _kolom(
+                          hint: 'Nomor HP',
+                          ikon: Icons.person_outline_rounded,
+                          isi: _hp,
+                          pin: false,
+                          aktif: !terkunci,
+                          validator: (v) {
+                            if (!AppState.hpValid(v ?? '')) {
+                              return 'Masukkan nomor HP 10–15 digit.';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 14),
+                        _kolom(
+                          hint: 'PIN 6 digit',
+                          ikon: Icons.shield_outlined,
+                          isi: _pin,
+                          pin: true,
+                          aktif: !terkunci,
+                          validator: (v) => AppState.pinValid(v ?? '')
+                              ? null
+                              : 'PIN harus tepat 6 digit angka.',
+                        ),
+                        const SizedBox(height: AppSpace.s12),
+                        Text.rich(
+                          TextSpan(
+                            text: 'Lupa PIN? ',
+                            children: [
+                              TextSpan(
+                                text: 'Hubungi admin perusahaan.',
+                                recognizer: terkunci ? null : _tapHubungiAdmin,
+                                style: AppText.mikro.copyWith(
+                                  fontSize: 13,
+                                  color: AppColors.cokelatTautanAdmin,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                          textAlign: TextAlign.center,
+                          style: AppText.mikro.copyWith(
+                            fontSize: 13,
+                            color: AppColors.abuSubjudulLogin,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpace.s16),
+                        if (state.pesanAkun case final pesanAkun?)
+                          BannerPeringatan(pesanAkun),
+                        TruckLoginButton(
+                          state: _buttonState,
+                          onPressed: state.akunSibuk ? null : _masuk,
+                        ),
+                      ],
+                    ),
+                  ),
+                if (state.tampilkanMasukGoogle) ...[
+                  const SizedBox(height: AppSpace.s16),
+                  Row(
                     children: [
-                      _kolom(
-                        label: 'Nomor HP',
-                        ikon: Icons.person_outline_rounded,
-                        isi: _hp,
-                        pin: false,
-                        validator: (v) {
-                          if (!AppState.hpValid(v ?? '')) {
-                            return 'Masukkan nomor HP 10–15 digit.';
-                          }
-                          return null;
-                        },
+                      const Expanded(
+                        child: Divider(color: AppColors.garis, height: 1),
                       ),
-                      _kolom(
-                        label: 'PIN 6 digit',
-                        ikon: Icons.shield_outlined,
-                        isi: _pin,
-                        pin: true,
-                        validator: (v) => AppState.pinValid(v ?? '')
-                            ? null
-                            : 'PIN harus tepat 6 digit angka.',
-                      ),
-                      Text(
-                        'Lupa PIN? Hubungi admin perusahaan.',
-                        textAlign: TextAlign.center,
-                        style: AppText.mikro,
-                      ),
-                      const SizedBox(height: AppSpace.s16),
-                      if (state.pesanAkun case final pesan?)
-                        BannerPeringatan(pesan),
-                      FilledButton(
-                        onPressed: state.akunSibuk ? null : _masuk,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, AppUkuran.tombol),
-                          padding: const EdgeInsets.all(AppSpace.s16),
-                          backgroundColor: AppColors.unguBrand,
-                          foregroundColor: AppColors.teksTerbalik,
-                          disabledBackgroundColor: AppColors.nonaktif,
-                          disabledForegroundColor: AppColors.teksNonaktif,
-                          shape: const StadiumBorder(),
-                          textStyle: AppText.tombol,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.s12,
                         ),
                         child: Text(
-                          state.akunSibuk ? 'Memeriksa akun…' : 'Masuk',
+                          'ATAU',
+                          style: AppText.penanda.copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
+                      ),
+                      const Expanded(
+                        child: Divider(color: AppColors.garis, height: 1),
                       ),
                     ],
                   ),
-                ),
-              if (state.tampilkanMasukGoogle) ...[
-                const SizedBox(height: AppSpace.s16),
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Divider(color: AppColors.garis, height: 1),
+                  const SizedBox(height: AppSpace.s16),
+                  SizedBox(
+                    height: 54,
+                    child: TombolGoogle(
+                      'Masuk dengan Google',
+                      onPressed: terkunci ? null : () => _masuk(google: true),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.s12,
-                      ),
-                      child: Text('OR', style: AppText.penanda),
-                    ),
-                    const Expanded(
-                      child: Divider(color: AppColors.garis, height: 1),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.s16),
-                TombolGoogle(
-                  'Masuk dengan Google',
-                  onPressed: state.akunSibuk
-                      ? null
-                      : () => _masuk(google: true),
-                ),
-                const SizedBox(height: AppSpace.s8),
-                Text.rich(
-                  TextSpan(
-                    text: 'Masuk cepat dengan ',
-                    children: [
-                      TextSpan(
-                        text: 'akun Google',
-                        style: AppText.mikro.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.teks,
-                        ),
-                      ),
-                      const TextSpan(text: ' yang terdaftar'),
-                    ],
                   ),
-                  textAlign: TextAlign.center,
-                  style: AppText.mikro,
-                ),
-              ],
-              if (state.loginDemo) ...[
+                ],
+                if (state.loginDemo) ...[
+                  const SizedBox(height: AppSpace.s20),
+                  Container(
+                    padding: const EdgeInsets.all(AppSpace.s12),
+                    decoration: BoxDecoration(
+                      color: AppColors.aksenLembut,
+                      borderRadius: AppRadius.brKartu,
+                      border: Border.all(color: AppColors.oranyeGarisPod),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'AKUN DEMO · ketuk untuk mengisi nomor',
+                          style: AppText.penanda.copyWith(
+                            color: AppColors.aksenTeks,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpace.s8),
+                        for (final akun in DummyData.akunSupir)
+                          _BarisAkunDemo(
+                            akun: akun,
+                            onTap: terkunci ? null : () => _hp.text = akun.noHp,
+                          ),
+                        const SizedBox(height: AppSpace.s4),
+                        Text('PIN demo 123456', style: AppText.mikro),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.s12),
+                  const IndikatorDemo(),
+                ],
                 const SizedBox(height: AppSpace.s20),
-                Container(
-                  padding: const EdgeInsets.all(AppSpace.s12),
-                  decoration: BoxDecoration(
-                    color: AppColors.unguBrandLembut,
-                    borderRadius: AppRadius.brKartu,
-                    border: Border.all(color: AppColors.garis),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'AKUN DEMO · ketuk untuk mengisi nomor',
-                        style: AppText.penanda.copyWith(
-                          color: AppColors.unguBrand,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpace.s8),
-                      for (final akun in DummyData.akunSupir)
-                        _BarisAkunDemo(
-                          akun: akun,
-                          onTap: () => _hp.text = akun.noHp,
-                        ),
-                      const SizedBox(height: AppSpace.s4),
-                      Text('PIN demo 123456', style: AppText.mikro),
-                    ],
+                Text(
+                  'Versi $versiAplikasiSaatIni',
+                  textAlign: TextAlign.center,
+                  style: AppText.mikro.copyWith(
+                    fontSize: 13,
+                    color: AppColors.abuVersiLogin,
                   ),
                 ),
-                const SizedBox(height: AppSpace.s12),
-                const IndikatorDemo(),
               ],
-              const SizedBox(height: AppSpace.s16),
-              Text(
-                'Tracker Clinker Tonasa · Versi $versiAplikasiSaatIni',
-                textAlign: TextAlign.center,
-                style: AppText.mikro,
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -334,7 +430,8 @@ class _FormMasukState extends State<FormMasuk> {
 class _BarisAkunDemo extends StatelessWidget {
   const _BarisAkunDemo({required this.akun, required this.onTap});
   final Supir akun;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
@@ -346,7 +443,7 @@ class _BarisAkunDemo extends StatelessWidget {
           const Icon(
             Icons.business_rounded,
             size: AppUkuran.ikonKecil,
-            color: AppColors.unguBrand,
+            color: AppColors.aksenTeks,
           ),
           const SizedBox(width: AppSpace.s8),
           Expanded(

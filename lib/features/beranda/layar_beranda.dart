@@ -12,6 +12,7 @@ import '../../core/theme/app_ukuran.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/ikon_cuaca_ilustrasi.dart';
 import '../../core/widgets/komponen.dart';
+import '../../core/widgets/visual_identitas.dart';
 import '../../data/services/akun_sopir_api.dart';
 import '../../state/app_state.dart';
 
@@ -33,35 +34,12 @@ class _LayarBerandaState extends State<LayarBeranda> {
     });
   }
 
-  Future<void> _konfirmasiKeluar(BuildContext context) async {
-    final state = AppScope.baca(context);
-    final ya = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Yakin ingin keluar?'),
-        content: const Text(
-          'Anda perlu memasukkan nomor HP dan PIN untuk masuk kembali.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Ya, keluar'),
-          ),
-        ],
-      ),
-    );
-    if (ya != true || !context.mounted) return;
-    final berhasil = await state.keluar();
-    if (!context.mounted) return;
-    if (berhasil) {
-      buka(context, NamaRute.masuk, ganti: true);
-    } else if (state.pesanAkun case final teks?) {
-      pesan(context, teks);
-    }
+  static String _sapaanWaktu() {
+    final jamWita = DateTime.now().toUtc().add(const Duration(hours: 8)).hour;
+    if (jamWita >= 4 && jamWita < 11) return 'Selamat Pagi,';
+    if (jamWita >= 11 && jamWita < 15) return 'Selamat Siang,';
+    if (jamWita >= 15 && jamWita < 19) return 'Selamat Sore,';
+    return 'Selamat Malam,';
   }
 
   Future<void> _tekanMulai(BuildContext context) async {
@@ -111,478 +89,343 @@ class _LayarBerandaState extends State<LayarBeranda> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final adaRingkasan = s.ringkasanTerakhir != null;
+    final supir = s.supir!;
+    final rekap = s.rekapHariIni();
+    final adaRingkasan = s.ringkasanTerakhir != null || rekap.jumlahSesi > 0;
     final bolehTekanMulai = s.bolehMulai;
-    return Layar(
-      logo: true,
-      tampilkanIndikatorDemo: false,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.s12,
-        AppSpace.s8,
-        AppSpace.s12,
-        AppSpace.s24,
-      ),
-      aksiSetelahLogo: Padding(
-        padding: const EdgeInsets.only(right: AppSpace.s8),
-        child: IconButton(
-          tooltip: 'Profil',
-          onPressed: s.akunSibuk ? null : () => buka(context, NamaRute.profil),
-          icon: CircleAvatar(
-            radius: 16,
-            backgroundColor: AppColors.aksenLembut,
-            foregroundColor: AppColors.aksenTeks,
-            foregroundImage: s.supir!.fotoProfil == null
-                ? null
-                : MemoryImage(s.supir!.fotoProfil!),
-            child: const Icon(Icons.person_outline_rounded, size: 20),
-          ),
-        ),
-      ),
-      aksiKiri: TextButton.icon(
-        onPressed: s.akunSibuk ? null : () => _konfirmasiKeluar(context),
-        style: TextButton.styleFrom(
-          foregroundColor: AppColors.aksenTeks,
-          minimumSize: const Size(0, AppUkuran.targetSentuh),
-        ),
-        icon: const Icon(Icons.logout_rounded, size: AppUkuran.ikonKecil),
-        label: const Text('Keluar'),
-      ),
-      children: [
-        const BannerPembaruanAplikasi(),
-        _KartuHeroSopirCuaca(
-          namaSopir: s.supir!.nama,
-          namaVendor: s.supir!.vendor.namaSingkat,
-          cuaca: s.cuacaRute,
-          sedangMuat: s.sedangMuatCuaca,
-          bisaSegarkan: !s.loginDemo && s.kesiapanAsli,
-          onSegarkan: () => s.segarkanCuacaRute(paksa: true),
-          onInfo: s.cuacaRute == null
-              ? null
-              : () => _bukaInfoCuaca(context, s.cuacaRute!),
-        ),
-        const SizedBox(height: AppSpace.s12),
-        KartuTruk(
-          truk: s.truk!,
-          namaVendor: s.supir!.vendor.namaSingkat,
-          onGanti: () => buka(context, NamaRute.pilihTruk),
-        ),
-        if (s.pelacakanTersedia) ...[
-          Row(
-            mainAxisAlignment: adaRingkasan
-                ? MainAxisAlignment.spaceBetween
-                : MainAxisAlignment.center,
-            children: [
-              Flexible(
-                flex: 5,
-                child: ChipKesiapan(siap: s.semuaSiap, jumlah: s.jumlahSiap),
-              ),
-              if (adaRingkasan) ...[
-                const SizedBox(width: AppSpace.s8),
-                Flexible(
-                  flex: 6,
-                  child: TextButton(
-                    onPressed: () => buka(context, NamaRute.riwayat),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.aksenTeks,
-                      minimumSize: const Size(0, AppUkuran.targetSentuh),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.s8,
-                      ),
-                      textStyle: AppText.kecilTebal,
-                    ),
-                    child: const Text('Riwayat sesi', textAlign: TextAlign.end),
-                  ),
+
+    return Scaffold(
+      backgroundColor: AppColors.latarBeranda,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(0, -0.78),
+                  radius: 0.92,
+                  colors: [
+                    AppColors.pendarBerandaInti,
+                    AppColors.pendarBerandaTepi,
+                    AppColors.latarBeranda,
+                  ],
+                  stops: [0.0, 0.46, 1.0],
                 ),
-              ],
-            ],
-          ),
-          if (!s.semuaSiap)
-            Tombol(
-              'Periksa kesiapan HP',
-              sekunder: true,
-              onTap: () => buka(context, NamaRute.kesiapan),
-            ),
-          if (s.opsiPengembangAktif) ...[
-            const SizedBox(height: AppSpace.s12),
-            BannerPeringatan(
-              'Fitur Opsi Pengembang sedang aktif di HP ini. Matikan Opsi Pengembang sebelum memulai sesi kerja.',
-              bahaya: true,
-              aksiLabel: s.kesiapanAsli ? 'Buka Opsi Pengembang' : null,
-              onAksi: s.kesiapanAsli
-                  ? () => s.bukaPengaturanOpsiPengembang()
-                  : null,
-            ),
-          ],
-          const SizedBox(height: AppSpace.s8),
-          _KartuCapaianHarian(rekap: s.rekapHariIni()),
-        ] else
-          const BannerPeringatan(
-            'Pelacakan lokasi operasional hanya tersedia pada aplikasi Android. Akun dan penugasan nomor lambung Anda tetap aktif.',
-          ),
-        const SizedBox(height: AppSpace.s20),
-        Center(
-          child: Container(
-            width: AppUkuran.tombolMulai,
-            height: AppUkuran.tombolMulai,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.aksenLembut,
-                width: AppUkuran.cincinMulai,
               ),
-              boxShadow: bolehTekanMulai
-                  ? [
-                      BoxShadow(
-                        color: AppColors.aksen.withValues(alpha: 0.28),
-                        blurRadius: 22,
-                        offset: const Offset(0, 8),
-                      ),
-                    ]
-                  : null,
             ),
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                shape: const CircleBorder(),
-                padding: const EdgeInsets.all(AppSpace.s12),
-                backgroundColor: AppColors.aksen,
-                foregroundColor: AppColors.teks,
-                disabledBackgroundColor: AppColors.nonaktif,
-                disabledForegroundColor: AppColors.teksNonaktif,
+          ),
+          SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.s16,
+                AppSpace.s12,
+                AppSpace.s16,
+                AppSpace.s24,
               ),
-              onPressed: bolehTekanMulai ? () => _tekanMulai(context) : null,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const BannerPembaruanAplikasi(),
+                Row(
                   children: [
-                    const Icon(
-                      Icons.play_arrow_rounded,
-                      size: AppUkuran.ikonBesar,
+                    Tooltip(
+                      message: 'Profil',
+                      child: InkResponse(
+                        radius: 26,
+                        onTap: s.akunSibuk
+                            ? null
+                            : () => buka(context, NamaRute.profil),
+                        child: AvatarSopir(
+                          foto: supir.fotoProfil,
+                          radius: 22,
+                          tebalBingkai: 2,
+                        ),
+                      ),
                     ),
-                    Text(
-                      s.sibuk ? 'Memulai…' : 'Mulai',
-                      style: AppText.subjudulBesar,
-                      textAlign: TextAlign.center,
+                    const SizedBox(width: AppSpace.s12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _sapaanWaktu(),
+                            style: AppText.kecil.copyWith(
+                              color: AppColors.oranyeSubteks,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            '${supir.nama} · ${supir.vendor.namaSingkat}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.subjudul,
+                          ),
+                        ],
+                      ),
                     ),
-                    Text(
-                      'sesi kerja',
-                      style: AppText.kecilTebal,
-                      textAlign: TextAlign.center,
+                    const SizedBox(width: AppSpace.s8),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.permukaan,
+                        borderRadius: AppRadius.brChip,
+                        border: Border.all(color: AppColors.garis),
+                      ),
+                      child: const LogoPerusahaan(ringkas: true),
                     ),
                   ],
                 ),
-              ),
+                const SizedBox(height: AppSpace.s16),
+                _SeksiCuacaDanKesiapan(
+                  cuaca: s.cuacaRute,
+                  sedangMuat: s.sedangMuatCuaca,
+                  bisaSegarkan: !s.loginDemo,
+                  tampilkanKesiapan: s.pelacakanTersedia,
+                  semuaSiap: s.semuaSiap,
+                  jumlahSiap: s.jumlahSiap,
+                  onKetukKesiapan: () => buka(context, NamaRute.kesiapan),
+                  onSegarkan: () => s.segarkanCuacaRute(paksa: true),
+                  onInfo: s.cuacaRute == null
+                      ? null
+                      : () => _bukaInfoCuaca(context, s.cuacaRute!),
+                ),
+                const SizedBox(height: AppSpace.s16),
+                KartuTruk(
+                  truk: s.truk!,
+                  namaVendor: supir.vendor.namaSingkat,
+                  onGanti: () => buka(context, NamaRute.pilihTruk),
+                ),
+                if (s.pelacakanTersedia) ...[
+                  if (!s.semuaSiap) ...[
+                    Tombol(
+                      'Periksa kesiapan HP',
+                      sekunder: true,
+                      onTap: () => buka(context, NamaRute.kesiapan),
+                    ),
+                    const SizedBox(height: AppSpace.s12),
+                  ],
+                  if (s.opsiPengembangAktif) ...[
+                    BannerPeringatan(
+                      'Fitur Opsi Pengembang sedang aktif di HP ini. Matikan Opsi Pengembang sebelum memulai sesi kerja.',
+                      bahaya: true,
+                      aksiLabel: s.kesiapanAsli ? 'Buka Opsi Pengembang' : null,
+                      onAksi: s.kesiapanAsli
+                          ? () => s.bukaPengaturanOpsiPengembang()
+                          : null,
+                    ),
+                    const SizedBox(height: AppSpace.s12),
+                  ],
+                  _SeksiCapaianHarian(
+                    rekap: rekap,
+                    onBukaRiwayat: adaRingkasan
+                        ? () => buka(context, NamaRute.riwayat)
+                        : null,
+                  ),
+                ] else
+                  const BannerPeringatan(
+                    'Pelacakan lokasi operasional belum tersedia pada perangkat ini. Akun dan penugasan nomor lambung Anda tetap aktif.',
+                  ),
+                const SizedBox(height: AppSpace.s20),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    elevation: 0,
+                    minimumSize: const Size(double.infinity, AppUkuran.tombol),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.s24,
+                      vertical: AppSpace.s16,
+                    ),
+                    backgroundColor: AppColors.oranyeTombolMasuk,
+                    foregroundColor: AppColors.teksTerbalik,
+                    disabledBackgroundColor: AppColors.nonaktif,
+                    disabledForegroundColor: AppColors.teksNonaktif,
+                    shape: const StadiumBorder(),
+                    textStyle: AppText.tombol,
+                  ),
+                  onPressed: bolehTekanMulai
+                      ? () => _tekanMulai(context)
+                      : null,
+                  icon: const Icon(Icons.play_arrow_rounded, size: 24),
+                  label: Text(
+                    s.sibuk ? 'Memulai…' : 'Mulai sesi kerja',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(height: AppSpace.s12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.shield_outlined,
+                      size: AppUkuran.ikonKecil,
+                      color: AppColors.teksSekunder,
+                    ),
+                    const SizedBox(width: AppSpace.s8),
+                    Flexible(
+                      child: Text(
+                        'Lokasi hanya direkam selama sesi aktif.',
+                        textAlign: TextAlign.center,
+                        style: AppText.kecil,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.s16),
+                if (s.loginDemo && s.pendingLama > 0)
+                  BannerPeringatan(
+                    '${s.pendingLama} titik sesi sebelumnya belum terkirim. Antrean tetap tersimpan selama demo ini terbuka.',
+                  ),
+                if (!s.loginDemo &&
+                    (s.adaPenutupanBelumTerkonfirmasi ||
+                        s.pendingLama > 0)) ...[
+                  BannerPeringatan(
+                    s.adaPenutupanBelumTerkonfirmasi
+                        ? 'Penutupan shift sebelumnya masih menunggu jaringan (${s.pendingLama} titik tersisa). Data akan disinkronkan otomatis saat online.'
+                        : '${s.pendingLama} titik lokasi dari sesi sebelumnya sedang menunggu sinkronisasi ke server.',
+                  ),
+                  Tombol(
+                    'Sinkronkan sekarang',
+                    sekunder: true,
+                    sibuk: s.sedangSinkronisasi,
+                    onTap: () => s.kirimSekarang(),
+                  ),
+                ],
+                if (s.pesanAkun case final teksPesan?)
+                  BannerPeringatan(teksPesan),
+              ],
             ),
-          ),
-        ),
-        const SizedBox(height: AppSpace.s16),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.shield_outlined,
-              size: AppUkuran.ikonKecil,
-              color: AppColors.teksSekunder,
-            ),
-            const SizedBox(width: AppSpace.s8),
-            Flexible(
-              child: Text(
-                'Lokasi hanya direkam selama sesi aktif.',
-                textAlign: TextAlign.center,
-                style: AppText.kecil,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.s16),
-        if (s.loginDemo && s.pendingLama > 0)
-          BannerPeringatan(
-            '${s.pendingLama} titik sesi sebelumnya belum terkirim. Antrean tetap tersimpan selama demo ini terbuka.',
-          ),
-        if (!s.loginDemo &&
-            (s.adaPenutupanBelumTerkonfirmasi || s.pendingLama > 0)) ...[
-          BannerPeringatan(
-            s.adaPenutupanBelumTerkonfirmasi
-                ? 'Penutupan shift sebelumnya masih menunggu jaringan (${s.pendingLama} titik tersisa). Data akan disinkronkan otomatis saat online.'
-                : '${s.pendingLama} titik lokasi dari sesi sebelumnya sedang menunggu sinkronisasi ke server.',
-          ),
-          Tombol(
-            'Sinkronkan sekarang',
-            sekunder: true,
-            sibuk: s.sedangSinkronisasi,
-            onTap: () => s.kirimSekarang(),
           ),
         ],
-        if (s.pesanAkun case final teksPesan?) BannerPeringatan(teksPesan),
-      ],
+      ),
     );
   }
 }
 
-class _KartuHeroSopirCuaca extends StatelessWidget {
-  const _KartuHeroSopirCuaca({
-    required this.namaSopir,
-    required this.namaVendor,
+class _SeksiCuacaDanKesiapan extends StatelessWidget {
+  const _SeksiCuacaDanKesiapan({
     required this.cuaca,
     required this.sedangMuat,
     required this.bisaSegarkan,
+    required this.tampilkanKesiapan,
+    required this.semuaSiap,
+    required this.jumlahSiap,
+    required this.onKetukKesiapan,
     required this.onSegarkan,
     this.onInfo,
   });
 
-  final String namaSopir;
-  final String namaVendor;
   final InfoCuacaRute? cuaca;
   final bool sedangMuat;
   final bool bisaSegarkan;
+  final bool tampilkanKesiapan;
+  final bool semuaSiap;
+  final int jumlahSiap;
+  final VoidCallback onKetukKesiapan;
   final VoidCallback onSegarkan;
   final VoidCallback? onInfo;
 
-  static String _sapaanWaktu() {
-    final jamWita = DateTime.now().toUtc().add(const Duration(hours: 8)).hour;
-    if (jamWita >= 4 && jamWita < 11) return 'Selamat Pagi';
-    if (jamWita >= 11 && jamWita < 15) return 'Selamat Siang';
-    if (jamWita >= 15 && jamWita < 19) return 'Selamat Sore';
-    return 'Selamat Malam';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final infoCuaca = cuaca;
+    final titik = cuaca?.lokasiAnda;
+    final adaPeringatan =
+        cuaca?.tingkat == 'waspada' || cuaca?.tingkat == 'bahaya';
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: AppRadius.brKartu,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.oranyeHeroTerang,
-            AppColors.aksen,
-            AppColors.oranyeHeroDalam,
-          ],
-          stops: [0, 0.52, 1],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.aksen.withValues(alpha: 0.28),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: AppRadius.brKartu,
-        child: Stack(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            const Positioned.fill(
-              child: ExcludeSemantics(
-                child: IgnorePointer(
-                  child: CustomPaint(painter: _PelukisIlustrasiStatisHero()),
+            const Icon(
+              Icons.location_on_outlined,
+              size: 16,
+              color: AppColors.oranyeSubteks,
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                titik?.nama ??
+                    (sedangMuat
+                        ? 'Memuat cuaca daerah Anda…'
+                        : 'Koridor Tambang – Biringkassi'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.kecil.copyWith(
+                  color: AppColors.oranyeSubteks,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpace.s16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${_sapaanWaktu()}, $namaSopir',
-                              style: AppText.subjudul.copyWith(
-                                color: AppColors.teks,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Siap untuk perjalanan hari ini?',
-                              style: AppText.kecil.copyWith(
-                                color: AppColors.oranyeSubteks,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: AppSpace.s8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.oranyePodCuaca,
-                          borderRadius: AppRadius.brChip,
-                          border: Border.all(color: AppColors.oranyeGarisPod),
-                        ),
-                        child: Text(
-                          namaVendor,
-                          style: AppText.mikro.copyWith(
-                            color: AppColors.aksenTeks,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpace.s12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.s12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.oranyePodCuaca,
-                      borderRadius: AppRadius.brInput,
-                      border: Border.all(color: AppColors.oranyeGarisPod),
-                    ),
-                    child: infoCuaca != null
-                        ? _BarisCuacaUtama(
-                            cuaca: infoCuaca,
-                            sedangMuat: sedangMuat,
-                            bisaSegarkan: bisaSegarkan,
-                            onSegarkan: onSegarkan,
-                            onInfo: onInfo,
-                          )
-                        : Row(
-                            children: [
-                              const IkonCuacaIlustrasi(
-                                kategori: 'cerah_berawan',
-                                siang: true,
-                                anginKmh: 0,
-                              ),
-                              const SizedBox(width: AppSpace.s12),
-                              Expanded(
-                                child: Text(
-                                  sedangMuat
-                                      ? 'Memuat cuaca daerah Anda…'
-                                      : 'Cuaca lokasi siap dimuat saat online.',
-                                  style: AppText.kecilTebal.copyWith(
-                                    color: AppColors.teks,
-                                  ),
-                                ),
-                              ),
-                              if (bisaSegarkan && !sedangMuat)
-                                _TombolIkonMini(
-                                  ikon: Icons.refresh_rounded,
-                                  tooltip: 'Segarkan cuaca',
-                                  onTap: onSegarkan,
-                                ),
-                            ],
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BarisCuacaUtama extends StatelessWidget {
-  const _BarisCuacaUtama({
-    required this.cuaca,
-    required this.sedangMuat,
-    required this.bisaSegarkan,
-    required this.onSegarkan,
-    this.onInfo,
-  });
-
-  final InfoCuacaRute cuaca;
-  final bool sedangMuat;
-  final bool bisaSegarkan;
-  final VoidCallback onSegarkan;
-  final VoidCallback? onInfo;
-
-  @override
-  Widget build(BuildContext context) {
-    final titik = cuaca.lokasiAnda;
-    final adaPeringatan =
-        cuaca.tingkat == 'waspada' || cuaca.tingkat == 'bahaya';
-
-    return Row(
-      children: [
-        IkonCuacaIlustrasi(
-          kategori: titik.kategori,
-          siang: titik.siang,
-          anginKmh: titik.anginKmh,
-        ),
-        const SizedBox(width: AppSpace.s12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.place_rounded,
-                    size: 13,
-                    color: AppColors.aksenTeks,
-                  ),
-                  const SizedBox(width: 3),
-                  Expanded(
-                    child: Text(
-                      titik.nama,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.mikro.copyWith(
-                        color: AppColors.oranyeSubteks,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 6,
-                runSpacing: 2,
-                children: [
-                  Text(
-                    '${titik.suhuC}°C',
-                    style: AppText.subjudulBesar.copyWith(
-                      color: AppColors.teks,
-                    ),
-                  ),
-                  Text(
-                    titik.kondisi,
-                    style: AppText.label.copyWith(
-                      color: AppColors.oranyeSubteks,
-                    ),
-                  ),
-                ],
+            if (tampilkanKesiapan) ...[
+              const SizedBox(width: AppSpace.s8),
+              Flexible(
+                child: InkWell(
+                  onTap: onKetukKesiapan,
+                  borderRadius: AppRadius.brChip,
+                  child: ChipKesiapan(siap: semuaSiap, jumlah: jumlahSiap),
+                ),
               ),
             ],
-          ),
+          ],
         ),
-        const SizedBox(width: AppSpace.s4),
-        if (onInfo != null)
-          _TombolIkonMini(
-            ikon: Icons.info_outline_rounded,
-            tooltip: 'Info cuaca rute & K3',
-            tandaPerhatian: adaPeringatan,
-            bahaya: cuaca.tingkat == 'bahaya',
-            onTap: onInfo!,
-          ),
-        if (bisaSegarkan) ...[
-          const SizedBox(width: 4),
-          _TombolIkonMini(
-            ikon: Icons.refresh_rounded,
-            tooltip: 'Segarkan cuaca',
-            redup: sedangMuat,
-            onTap: sedangMuat ? null : onSegarkan,
-          ),
-        ],
+        const SizedBox(height: AppSpace.s8),
+        Row(
+          children: [
+            IkonCuacaIlustrasi(
+              kategori: titik?.kategori ?? 'cerah_berawan',
+              siang: titik?.siang ?? true,
+              anginKmh: titik?.anginKmh ?? 0,
+              ukuran: 56,
+            ),
+            const SizedBox(width: AppSpace.s12),
+            Expanded(
+              child: titik != null
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${titik.suhuC}°C',
+                          style: AppText.judulBesar.copyWith(
+                            fontSize: 30,
+                            height: 1.05,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          titik.kondisi,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.isi.copyWith(
+                            color: AppColors.oranyeSubteks,
+                          ),
+                        ),
+                      ],
+                    )
+                  : Text(
+                      sedangMuat
+                          ? 'Memuat prakiraan cuaca…'
+                          : 'Cuaca siap dimuat saat online.',
+                      style: AppText.kecilTebal.copyWith(
+                        color: AppColors.oranyeSubteks,
+                      ),
+                    ),
+            ),
+            const SizedBox(width: AppSpace.s8),
+            if (onInfo != null)
+              _TombolIkonMini(
+                ikon: Icons.info_outline_rounded,
+                tooltip: 'Info cuaca rute & K3',
+                tandaPerhatian: adaPeringatan,
+                bahaya: cuaca?.tingkat == 'bahaya',
+                onTap: onInfo!,
+              ),
+            if (bisaSegarkan) ...[
+              const SizedBox(width: 6),
+              _TombolIkonMini(
+                ikon: Icons.refresh_rounded,
+                tooltip: 'Segarkan cuaca',
+                redup: sedangMuat,
+                onTap: sedangMuat ? null : onSegarkan,
+              ),
+            ],
+          ],
+        ),
       ],
     );
   }
@@ -615,25 +458,25 @@ class _TombolIkonMini extends StatelessWidget {
         onTap: onTap,
         borderRadius: AppRadius.brChip,
         child: Container(
-          width: 34,
-          height: 34,
+          width: 38,
+          height: 38,
           decoration: BoxDecoration(
-            color: AppColors.aksenLembut,
+            color: AppColors.permukaan,
             shape: BoxShape.circle,
-            border: Border.all(color: AppColors.oranyeGarisPod),
+            border: Border.all(color: AppColors.garis),
           ),
           child: Stack(
             alignment: Alignment.center,
             children: [
               Icon(
                 ikon,
-                size: 18,
-                color: redup ? AppColors.teksNonaktif : AppColors.aksenTeks,
+                size: 19,
+                color: redup ? AppColors.teksNonaktif : AppColors.teks,
               ),
               if (tandaPerhatian)
                 Positioned(
-                  top: 5,
-                  right: 5,
+                  top: 6,
+                  right: 6,
                   child: Container(
                     width: 7,
                     height: 7,
@@ -651,33 +494,6 @@ class _TombolIkonMini extends StatelessWidget {
   );
 }
 
-class _PelukisIlustrasiStatisHero extends CustomPainter {
-  const _PelukisIlustrasiStatisHero();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawCircle(
-      Offset(size.width * 0.90, -10),
-      78,
-      Paint()..color = AppColors.permukaan.withValues(alpha: 0.16),
-    );
-    canvas.drawCircle(
-      Offset(size.width * 0.76, 12),
-      42,
-      Paint()..color = AppColors.permukaan.withValues(alpha: 0.10),
-    );
-    canvas.drawCircle(
-      Offset(size.width * 0.12, size.height + 16),
-      64,
-      Paint()..color = AppColors.permukaan.withValues(alpha: 0.12),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _PelukisIlustrasiStatisHero oldDelegate) =>
-      false;
-}
-
 class _SheetInfoCuacaK3 extends StatelessWidget {
   const _SheetInfoCuacaK3({required this.cuaca});
   final InfoCuacaRute cuaca;
@@ -691,17 +507,22 @@ class _SheetInfoCuacaK3 extends StatelessWidget {
     };
     final warnaK3Latar = switch (cuaca.tingkat) {
       'bahaya' => AppColors.bahayaLembut,
-      'waspada' => AppColors.aksenLembut,
+      'waspada' => AppColors.p2hKartuAktif,
       _ => AppColors.suksesLembut,
+    };
+    final warnaK3Garis = switch (cuaca.tingkat) {
+      'bahaya' => AppColors.bahaya,
+      'waspada' => AppColors.p2hGarisAktif,
+      _ => AppColors.sukses,
     };
 
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           AppSpace.layar,
-          AppSpace.s16,
+          AppSpace.s12,
           AppSpace.layar,
-          AppSpace.s24,
+          AppSpace.s20,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -709,8 +530,8 @@ class _SheetInfoCuacaK3 extends StatelessWidget {
           children: [
             Center(
               child: Container(
-                width: 40,
-                height: 4,
+                width: 48,
+                height: 5,
                 decoration: const BoxDecoration(
                   color: AppColors.garisKuat,
                   borderRadius: AppRadius.brChip,
@@ -720,37 +541,67 @@ class _SheetInfoCuacaK3 extends StatelessWidget {
             const SizedBox(height: AppSpace.s16),
             Row(
               children: [
-                Expanded(
-                  child: Text('Rincian Cuaca Rute & K3', style: AppText.subjudul),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    color: AppColors.aksenLembut,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.wb_cloudy_outlined,
+                    color: AppColors.oranyeTombolMasuk,
+                    size: 22,
+                  ),
                 ),
-                if (cuaca.diperbarui.isNotEmpty)
-                  Text(cuaca.diperbarui, style: AppText.mikro),
+                const SizedBox(width: AppSpace.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Cuaca Rute & K3', style: AppText.subjudul),
+                      if (cuaca.diperbarui.isNotEmpty)
+                        Text(
+                          'Diperbarui ${cuaca.diperbarui}',
+                          style: AppText.mikro,
+                        ),
+                    ],
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: AppSpace.s12),
+            const SizedBox(height: AppSpace.s16),
             _KartuDetailTitikCuaca(
               peran: 'POSISI ANDA',
               titik: cuaca.lokasiAnda,
+              utama: true,
             ),
             const SizedBox(height: AppSpace.s8),
-            Row(
-              children: [
-                Expanded(
-                  child: _KartuDetailTitikCuaca(
-                    peran: 'AREA MUAT',
-                    titik: cuaca.muat,
-                    ringkas: true,
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _KartuDetailTitikCuaca(
+                      peran: 'AREA MUAT',
+                      titik: cuaca.muat,
+                      ringkas: true,
+                      warnaLencana: AppColors.sukses,
+                      latarLencana: AppColors.suksesLembut,
+                    ),
                   ),
-                ),
-                const SizedBox(width: AppSpace.s8),
-                Expanded(
-                  child: _KartuDetailTitikCuaca(
-                    peran: 'AREA BONGKAR',
-                    titik: cuaca.bongkar,
-                    ringkas: true,
+                  const SizedBox(width: AppSpace.s8),
+                  Expanded(
+                    child: _KartuDetailTitikCuaca(
+                      peran: 'AREA BONGKAR',
+                      titik: cuaca.bongkar,
+                      ringkas: true,
+                      warnaLencana: AppColors.aksenTeks,
+                      latarLencana: AppColors.aksenLembut,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             if (cuaca.pesanK3.isNotEmpty) ...[
               const SizedBox(height: AppSpace.s12),
@@ -758,7 +609,10 @@ class _SheetInfoCuacaK3 extends StatelessWidget {
                 padding: const EdgeInsets.all(AppSpace.s12),
                 decoration: BoxDecoration(
                   color: warnaK3Latar,
-                  borderRadius: AppRadius.brInput,
+                  borderRadius: AppRadius.brKartuBesar,
+                  border: Border.all(
+                    color: warnaK3Garis.withValues(alpha: 0.45),
+                  ),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -767,7 +621,7 @@ class _SheetInfoCuacaK3 extends StatelessWidget {
                       cuaca.tingkat == 'bahaya' || cuaca.tingkat == 'waspada'
                           ? Icons.warning_amber_rounded
                           : Icons.verified_user_outlined,
-                      size: 18,
+                      size: 20,
                       color: warnaK3Teks,
                     ),
                     const SizedBox(width: AppSpace.s8),
@@ -781,7 +635,7 @@ class _SheetInfoCuacaK3 extends StatelessWidget {
                 ),
               ),
             ],
-            const SizedBox(height: AppSpace.s16),
+            const SizedBox(height: AppSpace.s12),
             Tombol(
               'Tutup',
               sekunder: true,
@@ -799,49 +653,142 @@ class _KartuDetailTitikCuaca extends StatelessWidget {
     required this.peran,
     required this.titik,
     this.ringkas = false,
+    this.utama = false,
+    this.warnaLencana = AppColors.aksenTeks,
+    this.latarLencana = AppColors.aksenLembut,
   });
 
   final String peran;
   final TitikCuaca titik;
   final bool ringkas;
+  final bool utama;
+  final Color warnaLencana;
+  final Color latarLencana;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(AppSpace.s12),
-    decoration: BoxDecoration(
-      color: AppColors.latar,
-      borderRadius: AppRadius.brInput,
-      border: Border.all(color: AppColors.garis),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(peran, style: AppText.penanda),
-        const SizedBox(height: 2),
-        Text(
-          titik.nama,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppText.kecilTebal,
+  Widget build(BuildContext context) {
+    if (utama) {
+      return Container(
+        padding: const EdgeInsets.all(AppSpace.s16),
+        decoration: BoxDecoration(
+          color: AppColors.p2hKartuAktif,
+          borderRadius: AppRadius.brKartuBesar,
+          border: Border.all(color: AppColors.p2hGarisAktif),
         ),
-        const SizedBox(height: 4),
-        Text(
-          '${titik.suhuC}°C · ${titik.kondisi}',
-          style: ringkas ? AppText.label : AppText.nomorTruk,
+        child: Row(
+          children: [
+            IkonCuacaIlustrasi(
+              kategori: titik.kategori,
+              siang: titik.siang,
+              anginKmh: titik.anginKmh,
+              ukuran: 52,
+            ),
+            const SizedBox(width: AppSpace.s12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    peran,
+                    style: AppText.penanda.copyWith(color: AppColors.aksenTeks),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    titik.nama,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.kecilTebal,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${titik.suhuC}°C · ${titik.kondisi}',
+                    style: AppText.nomorTruk,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Hujan ${titik.peluangHujan}% · Angin ${titik.anginKmh} km/j',
+                    style: AppText.mikro,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 2),
-        Text(
-          'Hujan ${titik.peluangHujan}% · Angin ${titik.anginKmh} km/j',
-          style: AppText.mikro,
-        ),
-      ],
-    ),
-  );
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.s12),
+      decoration: BoxDecoration(
+        color: AppColors.permukaan,
+        borderRadius: AppRadius.brKartuBesar,
+        border: Border.all(color: AppColors.garis),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: latarLencana,
+                      borderRadius: AppRadius.brChip,
+                    ),
+                    child: Text(
+                      peran,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.mikro.copyWith(
+                        color: warnaLencana,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 10.5,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              IkonCuacaIlustrasi(
+                kategori: titik.kategori,
+                siang: titik.siang,
+                anginKmh: titik.anginKmh,
+                ukuran: 30,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.s8),
+          Text(
+            titik.nama,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.kecilTebal,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '${titik.suhuC}°C · ${titik.kondisi}',
+            style: ringkas ? AppText.label : AppText.nomorTruk,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Hujan ${titik.peluangHujan}% · Angin ${titik.anginKmh} km/j',
+            style: AppText.mikro,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _KartuCapaianHarian extends StatelessWidget {
-  const _KartuCapaianHarian({required this.rekap});
+class _SeksiCapaianHarian extends StatelessWidget {
+  const _SeksiCapaianHarian({required this.rekap, this.onBukaRiwayat});
   final RekapHarianSopir rekap;
+  final VoidCallback? onBukaRiwayat;
 
   static String _formatJamKerja(Duration durasi) {
     final totalMenit = durasi.inMinutes < 0 ? 0 : durasi.inMinutes;
@@ -855,67 +802,83 @@ class _KartuCapaianHarian extends StatelessWidget {
   Widget build(BuildContext context) {
     final tonBulat = rekap.estimasiTon == rekap.estimasiTon.round();
     final teksTon = formatAngka(rekap.estimasiTon, desimal: tonBulat ? 0 : 1);
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.s12),
-      decoration: BoxDecoration(
-        color: AppColors.permukaan,
-        borderRadius: AppRadius.brKartu,
-        border: Border.all(color: AppColors.garis),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.fact_check_outlined,
-                size: AppUkuran.ikonKecil,
-                color: AppColors.aksenTeks,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpace.s8,
+                runSpacing: 2,
+                children: [
+                  Text('Capaian Hari Ini', style: AppText.subjudul),
+                  if (rekap.jumlahSesi > 0)
+                    Text('${rekap.jumlahSesi} sesi', style: AppText.kecil),
+                ],
               ),
-              const SizedBox(width: AppSpace.s8),
-              Expanded(
-                child: Text('CAPAIAN HARI INI (WITA)', style: AppText.penanda),
-              ),
-              if (rekap.jumlahSesi > 0)
-                Text('${rekap.jumlahSesi} sesi', style: AppText.mikro),
-            ],
-          ),
-          const SizedBox(height: AppSpace.s8),
-          Row(
-            children: [
-              Expanded(
-                child: _KolomCapaian(
-                  ikon: Icons.repeat_rounded,
-                  nilai: '${rekap.totalRitase} ret',
-                  label: 'Ritase',
+            ),
+            if (onBukaRiwayat != null)
+              InkWell(
+                onTap: onBukaRiwayat,
+                borderRadius: AppRadius.brKecil,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.s4,
+                    vertical: AppSpace.s8,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Riwayat sesi', style: AppText.kecilTebal),
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: AppColors.teks,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: AppSpace.s8),
-              Expanded(
-                child: _KolomCapaian(
-                  ikon: Icons.scale_outlined,
-                  nilai: '$teksTon ton',
-                  label: 'Muatan',
-                ),
+          ],
+        ),
+        const SizedBox(height: AppSpace.s8),
+        Row(
+          children: [
+            Expanded(
+              child: _KartuMetrikCapaian(
+                ikon: Icons.sync_alt_rounded,
+                nilai: '${rekap.totalRitase} ret',
+                label: 'Ritase',
               ),
-              const SizedBox(width: AppSpace.s8),
-              Expanded(
-                child: _KolomCapaian(
-                  ikon: Icons.schedule_rounded,
-                  nilai: _formatJamKerja(rekap.totalDurasi),
-                  label: 'Durasi kerja',
-                ),
+            ),
+            const SizedBox(width: AppSpace.s8),
+            Expanded(
+              child: _KartuMetrikCapaian(
+                ikon: Icons.scale_outlined,
+                nilai: '$teksTon ton',
+                label: 'Muatan',
               ),
-            ],
-          ),
-        ],
-      ),
+            ),
+            const SizedBox(width: AppSpace.s8),
+            Expanded(
+              child: _KartuMetrikCapaian(
+                ikon: Icons.schedule_rounded,
+                nilai: _formatJamKerja(rekap.totalDurasi),
+                label: 'Durasi kerja',
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
 
-class _KolomCapaian extends StatelessWidget {
-  const _KolomCapaian({
+class _KartuMetrikCapaian extends StatelessWidget {
+  const _KartuMetrikCapaian({
     required this.ikon,
     required this.nilai,
     required this.label,
@@ -928,34 +891,36 @@ class _KolomCapaian extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(
       horizontal: AppSpace.s8,
-      vertical: AppSpace.s8,
+      vertical: AppSpace.s12,
     ),
-    decoration: const BoxDecoration(
-      color: AppColors.latar,
-      borderRadius: AppRadius.brKecil,
+    decoration: BoxDecoration(
+      color: AppColors.permukaan,
+      borderRadius: AppRadius.brKartu,
+      border: Border.all(color: AppColors.garis),
     ),
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: const BoxDecoration(
+            color: AppColors.aksenLembut,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(ikon, size: 20, color: AppColors.oranyeTombolMasuk),
+        ),
+        const SizedBox(height: AppSpace.s8),
         FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(nilai, style: AppText.label),
+          child: Text(nilai, style: AppText.subjudul),
         ),
         const SizedBox(height: 2),
-        Row(
-          children: [
-            Icon(ikon, size: 12, color: AppColors.aksenTeks),
-            const SizedBox(width: 4),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.mikro,
-              ),
-            ),
-          ],
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: AppText.kecil,
         ),
       ],
     ),
@@ -987,9 +952,9 @@ class _SheetCeklisP2hState extends State<_SheetCeklisP2h> {
     child: SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
         AppSpace.layar,
-        AppSpace.s16,
+        AppSpace.s12,
         AppSpace.layar,
-        AppSpace.s24,
+        AppSpace.s16,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -997,8 +962,8 @@ class _SheetCeklisP2hState extends State<_SheetCeklisP2h> {
         children: [
           Center(
             child: Container(
-              width: 40,
-              height: 4,
+              width: 48,
+              height: 5,
               decoration: const BoxDecoration(
                 color: AppColors.garisKuat,
                 borderRadius: AppRadius.brChip,
@@ -1006,35 +971,176 @@ class _SheetCeklisP2hState extends State<_SheetCeklisP2h> {
             ),
           ),
           const SizedBox(height: AppSpace.s16),
-          Text(
-            widget.nomorTruk.isEmpty
-                ? 'Cek Kesiapan Unit (P2H)'
-                : 'Cek Kesiapan Unit · ${widget.nomorTruk}',
-            style: AppText.subjudul,
-          ),
-          const SizedBox(height: AppSpace.s4),
-          Text(
-            'Pastikan 4 poin keselamatan K3 berikut layak sebelum memulai perjalanan:',
-            style: AppText.kecil,
+          Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: const BoxDecoration(
+                  color: AppColors.aksenLembut,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.verified_user_rounded,
+                  color: AppColors.oranyeTombolMasuk,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: AppSpace.s12),
+              Expanded(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpace.s8,
+                  runSpacing: 4,
+                  children: [
+                    Text('Cek Kesiapan Unit', style: AppText.subjudul),
+                    if (widget.nomorTruk.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.s12,
+                          vertical: 5,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: AppColors.gelap,
+                          borderRadius: AppRadius.brChip,
+                        ),
+                        child: Text(
+                          widget.nomorTruk,
+                          style: AppText.kecilTebal.copyWith(
+                            color: AppColors.teksTerbalik,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpace.s12),
-          for (var i = 0; i < _poinP2h.length; i++)
-            KotakCentang(
+          Text(
+            'Pastikan 4 poin keselamatan K3 berikut layak sebelum memulai perjalanan:',
+            style: AppText.isi.copyWith(
+              fontSize: 14,
+              height: 1.4,
+              color: AppColors.teksSekunder,
+            ),
+          ),
+          const SizedBox(height: AppSpace.s16),
+          for (var i = 0; i < _poinP2h.length; i++) ...[
+            _KartuPoinP2h(
               nilai: _centang[i],
               teks: _poinP2h[i],
-              onChanged: (v) => setState(() => _centang[i] = v),
+              onTap: () => setState(() => _centang[i] = !_centang[i]),
             ),
+            const SizedBox(height: 10),
+          ],
           const SizedBox(height: AppSpace.s8),
-          Tombol(
-            'Semua Aman · Mulai Jalan',
-            ikon: Icons.verified_user_outlined,
-            onTap: _semuaAman ? () => Navigator.pop(context, true) : null,
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              elevation: 0,
+              minimumSize: const Size(double.infinity, AppUkuran.tombol),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.s20,
+                vertical: AppSpace.s16,
+              ),
+              backgroundColor: AppColors.oranyeTombolMasuk,
+              foregroundColor: AppColors.teksTerbalik,
+              disabledBackgroundColor: AppColors.nonaktif,
+              disabledForegroundColor: AppColors.teksNonaktif,
+              shape: const StadiumBorder(),
+              textStyle: AppText.tombol,
+            ),
+            onPressed: _semuaAman ? () => Navigator.pop(context, true) : null,
+            icon: const Icon(Icons.verified_user_rounded, size: 20),
+            label: const Text(
+              'Semua Aman · Mulai Jalan',
+              textAlign: TextAlign.center,
+            ),
           ),
+          const SizedBox(height: AppSpace.s4),
           TextButton(
             onPressed: () => Navigator.pop(context, false),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(double.infinity, AppUkuran.targetSentuh),
+              foregroundColor: AppColors.teksSekunder,
+              textStyle: AppText.label,
+            ),
             child: const Text('Batal'),
           ),
         ],
+      ),
+    ),
+  );
+}
+
+class _KartuPoinP2h extends StatelessWidget {
+  const _KartuPoinP2h({
+    required this.nilai,
+    required this.teks,
+    required this.onTap,
+  });
+
+  final bool nilai;
+  final String teks;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    checked: nilai,
+    button: true,
+    child: Material(
+      color: nilai ? AppColors.p2hKartuAktif : AppColors.permukaan,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.brKartuBesar,
+        side: BorderSide(
+          color: nilai ? AppColors.p2hGarisAktif : AppColors.garis,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.s16,
+            vertical: 14,
+          ),
+          child: Row(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: nilai
+                      ? AppColors.oranyeTombolMasuk
+                      : AppColors.permukaan,
+                  borderRadius: AppRadius.brKecil,
+                  border: nilai
+                      ? null
+                      : Border.all(color: AppColors.garisKuat, width: 1.8),
+                ),
+                child: nilai
+                    ? const Icon(
+                        Icons.check_rounded,
+                        size: 18,
+                        color: AppColors.teksTerbalik,
+                      )
+                    : null,
+              ),
+              const SizedBox(width: AppSpace.s12),
+              Expanded(
+                child: Text(
+                  teks,
+                  style: AppText.label.copyWith(
+                    fontWeight: FontWeight.w700,
+                    height: 1.32,
+                    color: nilai ? AppColors.teks : AppColors.teksSekunder,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     ),
   );

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'visual_identitas.dart';
@@ -61,6 +63,7 @@ class Layar extends StatelessWidget {
     final vendor = tampilkanVendor ? supir?.vendor.nama : null;
     final judul = this.judul;
     return Scaffold(
+      backgroundColor: AppColors.latarBeranda,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         toolbarHeight: judul == null || vendor == null
@@ -69,20 +72,37 @@ class Layar extends StatelessWidget {
             ? MediaQuery.textScalerOf(context).scale(AppUkuran.headerVendor)
             : AppUkuran.headerVendor,
         leading: kembali
-            ? IconButton(
-                tooltip: 'Kembali',
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () {
-                  if (Navigator.of(context).canPop()) {
-                    Navigator.pop(context);
-                  } else {
-                    buka(
-                      context,
-                      AppScope.baca(context).ruteSemestinya,
-                      ganti: true,
-                    );
-                  }
-                },
+            ? Padding(
+                padding: const EdgeInsets.only(left: AppSpace.s12),
+                child: Center(
+                  child: Tooltip(
+                    message: 'Kembali',
+                    child: Material(
+                      color: AppColors.permukaan,
+                      shape: const CircleBorder(
+                        side: BorderSide(color: AppColors.garis),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () {
+                          if (Navigator.of(context).canPop()) {
+                            Navigator.pop(context);
+                          } else {
+                            buka(
+                              context,
+                              AppScope.baca(context).ruteSemestinya,
+                              ganti: true,
+                            );
+                          }
+                        },
+                        child: const SizedBox.square(
+                          dimension: 38,
+                          child: Icon(Icons.arrow_back_rounded, size: 20),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               )
             : null,
         titleSpacing: judul == null ? AppSpace.s8 : null,
@@ -142,9 +162,16 @@ class Layar extends StatelessWidget {
         actions: [
           ?aksi,
           if (logo)
-            const Padding(
-              padding: EdgeInsets.only(right: AppSpace.s12),
-              child: LogoPerusahaan(ringkas: true),
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpace.s12),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppColors.permukaan,
+                  borderRadius: AppRadius.brChip,
+                  border: Border.all(color: AppColors.garis),
+                ),
+                child: const LogoPerusahaan(ringkas: true),
+              ),
             ),
           ?aksiSetelahLogo,
         ],
@@ -200,20 +227,23 @@ class Tombol extends StatelessWidget {
       child: FilledButton(
         onPressed: sibuk ? null : onTap,
         style: FilledButton.styleFrom(
+          elevation: 0,
           minimumSize: const Size(0, AppUkuran.tombol),
-          padding: const EdgeInsets.all(AppSpace.s16),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.s20,
+            vertical: 14,
+          ),
           backgroundColor: bahaya
-              ? AppColors.bahaya
+              ? AppColors.merahSelesaiSesi
               : sekunder
               ? AppColors.permukaan
-              : AppColors.aksen,
-          foregroundColor: bahaya ? AppColors.teksTerbalik : AppColors.teks,
+              : AppColors.oranyeTombolMasuk,
+          foregroundColor: sekunder ? AppColors.teks : AppColors.teksTerbalik,
           disabledBackgroundColor: AppColors.nonaktif,
           disabledForegroundColor: AppColors.teksNonaktif,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppRadius.brTombol,
+          shape: StadiumBorder(
             side: sekunder
-                ? const BorderSide(color: AppColors.garis)
+                ? const BorderSide(color: AppColors.garisKuat)
                 : BorderSide.none,
           ),
           textStyle: AppText.tombol,
@@ -405,6 +435,95 @@ class BarisCek extends StatelessWidget {
   );
 }
 
+class AvatarSopir extends StatelessWidget {
+  const AvatarSopir({
+    super.key,
+    required this.foto,
+    required this.radius,
+    this.tebalBingkai = 0,
+  });
+
+  final Uint8List? foto;
+  final double radius;
+  final double tebalBingkai;
+
+  @override
+  Widget build(BuildContext context) {
+    final ukuran = radius * 2;
+    final isi = ClipOval(
+      child: SizedBox.square(
+        dimension: ukuran,
+        child: foto != null
+            ? Image.memory(
+                foto!,
+                width: ukuran,
+                height: ukuran,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => _AvatarDefault(ukuran: ukuran),
+              )
+            : _AvatarDefault(ukuran: ukuran),
+      ),
+    );
+    if (tebalBingkai <= 0) return isi;
+    return Container(
+      padding: EdgeInsets.all(tebalBingkai),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppColors.permukaan,
+        border: Border.all(color: AppColors.garis),
+      ),
+      child: isi,
+    );
+  }
+}
+
+class _AvatarDefault extends StatelessWidget {
+  const _AvatarDefault({required this.ukuran});
+  final double ukuran;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [AppColors.avatarLatarAtas, AppColors.avatarLatarBawah],
+      ),
+    ),
+    child: CustomPaint(
+      size: Size.square(ukuran),
+      painter: const _PelukisAvatarSopir(),
+    ),
+  );
+}
+
+class _PelukisAvatarSopir extends CustomPainter {
+  const _PelukisAvatarSopir();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final catUtama = Paint()..color = AppColors.avatarSiluet;
+    final catTerang = Paint()
+      ..color = AppColors.permukaan.withValues(alpha: 0.25);
+
+    canvas.drawCircle(Offset(w * 0.28, h * 0.24), w * 0.22, catTerang);
+    canvas.drawCircle(Offset(w * 0.5, h * 0.37), w * 0.175, catUtama);
+
+    final bahu = Path()
+      ..moveTo(w * 0.17, h * 1.02)
+      ..quadraticBezierTo(w * 0.22, h * 0.63, w * 0.5, h * 0.63)
+      ..quadraticBezierTo(w * 0.78, h * 0.63, w * 0.83, h * 1.02)
+      ..close();
+    canvas.drawPath(bahu, catUtama);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PelukisAvatarSopir oldDelegate) => false;
+}
+
 class KartuTruk extends StatelessWidget {
   const KartuTruk({
     super.key,
@@ -415,80 +534,144 @@ class KartuTruk extends StatelessWidget {
   final Truk truk;
   final VoidCallback? onGanti;
   final String? namaVendor;
+
   @override
-  Widget build(BuildContext context) => KartuInfo(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpace.s16,
-      AppSpace.s12,
-      AppSpace.s12,
-      AppSpace.s12,
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: AppSpace.s16),
+    decoration: BoxDecoration(
+      color: AppColors.permukaan,
+      borderRadius: AppRadius.brKartuBesar,
+      border: Border.all(color: AppColors.garis),
     ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    clipBehavior: Clip.antiAlias,
+    child: Stack(
       children: [
-        Row(
-          children: [
-            Expanded(child: Text('TRUK ANDA', style: AppText.penanda)),
-            if (onGanti != null) TombolKecil('Ganti', onTap: onGanti),
-          ],
+        const Positioned.fill(
+          child: ExcludeSemantics(
+            child: IgnorePointer(
+              child: CustomPaint(painter: _PelukisJalurLatarTruk()),
+            ),
+          ),
         ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.s16,
+            AppSpace.s16,
+            AppSpace.s12,
+            AppSpace.s16,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(truk.nomor, style: AppText.subjudulBesar),
-                  if (namaVendor != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      namaVendor!,
-                      style: AppText.kecilTebal.copyWith(
-                        color: AppColors.aksenTeks,
-                      ),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(
+                      color: AppColors.aksenLembut,
+                      shape: BoxShape.circle,
                     ),
-                  ],
-                  const SizedBox(height: AppSpace.s8),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.local_shipping_outlined,
-                        size: AppUkuran.ikonKecil,
-                        color: AppColors.aksenTeks,
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(truk.keterangan, style: AppText.kecil),
-                      ),
-                    ],
+                    child: const Icon(
+                      Icons.local_shipping_rounded,
+                      color: AppColors.oranyeTombolMasuk,
+                      size: 22,
+                    ),
                   ),
+                  if (onGanti != null)
+                    FilledButton.icon(
+                      onPressed: onGanti,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.gelap,
+                        foregroundColor: AppColors.teksTerbalik,
+                        minimumSize: const Size(0, 38),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.s16,
+                          vertical: AppSpace.s8,
+                        ),
+                        shape: const StadiumBorder(),
+                        textStyle: AppText.kecilTebal,
+                      ),
+                      icon: const Icon(Icons.swap_horiz_rounded, size: 17),
+                      label: const Text('Ganti'),
+                    ),
                 ],
               ),
-            ),
-            const SizedBox(width: AppSpace.s12),
-            Container(
-              width: 112,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.s4,
-                vertical: AppSpace.s4,
+              const SizedBox(height: AppSpace.s8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpace.s4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            truk.nomor,
+                            style: AppText.judulBesar.copyWith(
+                              fontSize: 30,
+                              height: 1.08,
+                            ),
+                          ),
+                          if (namaVendor != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              namaVendor!,
+                              style: AppText.isi.copyWith(
+                                color: AppColors.teksSekunder,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 4),
+                          Text(truk.keterangan, style: AppText.kecil),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.s8),
+                  const IlustrasiTruk(tinggi: 98, lebar: 144),
+                ],
               ),
-              decoration: BoxDecoration(
-                borderRadius: AppRadius.brInput,
-                border: Border.all(color: AppColors.garis),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppColors.aksenLembut, AppColors.permukaan],
-                ),
-              ),
-              child: const IlustrasiTruk(tinggi: 68, lebar: 102),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     ),
   );
+}
+
+class _PelukisJalurLatarTruk extends CustomPainter {
+  const _PelukisJalurLatarTruk();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final jalur = Path()
+      ..moveTo(w * 0.44, -14)
+      ..lineTo(w * 0.36, h * 0.42)
+      ..quadraticBezierTo(w * 0.34, h * 0.56, w * 0.48, h * 0.52)
+      ..lineTo(w * 0.86, h * 0.36)
+      ..quadraticBezierTo(w * 0.98, h * 0.32, w * 0.94, h * 0.50)
+      ..lineTo(w * 0.72, h + 18);
+
+    canvas.drawPath(
+      jalur,
+      Paint()
+        ..color = AppColors.jalurDekorTruk
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 28
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PelukisJalurLatarTruk oldDelegate) => false;
 }
 
 class BarisTruk extends StatelessWidget {
@@ -497,18 +680,23 @@ class BarisTruk extends StatelessWidget {
     required this.truk,
     required this.onTap,
     this.namaVendor,
+    this.terpilih = false,
   });
   final Truk truk;
   final VoidCallback? onTap;
   final String? namaVendor;
+  final bool terpilih;
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: AppSpace.s12),
     child: Material(
-      color: AppColors.permukaan,
-      shape: const RoundedRectangleBorder(
-        borderRadius: AppRadius.brKartu,
-        side: BorderSide(color: AppColors.garis),
+      color: terpilih ? AppColors.p2hKartuAktif : AppColors.permukaan,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.brKartuBesar,
+        side: BorderSide(
+          color: terpilih ? AppColors.oranyeTombolMasuk : AppColors.garis,
+          width: terpilih ? 1.4 : 1,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -518,9 +706,18 @@ class BarisTruk extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                decoration: const BoxDecoration(
-                  color: AppColors.aksenLembut,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.s8,
+                  vertical: AppSpace.s4,
+                ),
+                decoration: BoxDecoration(
+                  color: terpilih
+                      ? AppColors.permukaan
+                      : AppColors.latarBeranda,
                   borderRadius: AppRadius.brInput,
+                  border: Border.all(
+                    color: terpilih ? AppColors.p2hGarisAktif : AppColors.garis,
+                  ),
                 ),
                 child: const IlustrasiTruk(
                   tinggi: AppUkuran.tombol,
@@ -533,23 +730,55 @@ class BarisTruk extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(truk.nomor, style: AppText.nomorTruk),
-                    const SizedBox(height: AppSpace.s4),
+                    const SizedBox(height: 2),
                     Text(truk.keterangan, style: AppText.kecil),
-                    if (namaVendor != null)
+                    if (namaVendor != null) ...[
+                      const SizedBox(height: 2),
                       Text(
                         namaVendor!,
                         style: AppText.mikro.copyWith(
                           color: AppColors.aksenTeks,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
+                    ],
                   ],
                 ),
               ),
-              const Icon(
-                Icons.arrow_forward_rounded,
-                size: AppUkuran.ikonKecil,
-                color: AppColors.aksenTeks,
-              ),
+              const SizedBox(width: AppSpace.s8),
+              if (terpilih)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: AppColors.oranyeTombolMasuk,
+                    borderRadius: AppRadius.brChip,
+                  ),
+                  child: Text(
+                    'Dipakai',
+                    style: AppText.mikro.copyWith(
+                      color: AppColors.teksTerbalik,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: AppColors.latarBeranda,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.garis),
+                  ),
+                  child: const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: AppColors.teks,
+                  ),
+                ),
             ],
           ),
         ),

@@ -26,8 +26,18 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Kamera digunakan untuk mengambil foto profil pengemudi.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Izinkan lokasi sepanjang waktu agar posisi truk dan perhitungan ritase tetap direkam saat layar iPhone terkunci selama sesi kerja aktif.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Lokasi GPS digunakan untuk menampilkan cuaca daerah Anda, memantau posisi truk di peta, dan menghitung ritase selama sesi kerja aktif.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Pilih foto dari galeri untuk digunakan sebagai foto profil.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

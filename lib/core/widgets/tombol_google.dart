@@ -15,6 +15,7 @@ class TombolGoogle extends StatelessWidget {
   Widget build(BuildContext context) => OutlinedButton(
     onPressed: onPressed,
     style: OutlinedButton.styleFrom(
+      elevation: 0,
       minimumSize: const Size(0, AppUkuran.tombol),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpace.s20,
@@ -39,7 +40,7 @@ class TombolGoogle extends StatelessWidget {
           errorBuilder: (_, _, _) => const Icon(
             Icons.account_circle_outlined,
             size: 20,
-            color: AppColors.unguBrand,
+            color: AppColors.oranyeTombolMasuk,
           ),
         ),
         const SizedBox(width: AppSpace.s12),

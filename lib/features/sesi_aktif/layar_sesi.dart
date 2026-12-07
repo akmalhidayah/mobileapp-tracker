@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
@@ -43,20 +45,65 @@ class _LayarSesiState extends State<LayarSesi> {
     final ya = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Selesaikan sesi?'),
+        elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(24)),
+          side: BorderSide(color: AppColors.garis),
+        ),
+        icon: Container(
+          width: 48,
+          height: 48,
+          decoration: const BoxDecoration(
+            color: AppColors.bahayaLembut,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.stop_circle_outlined,
+            color: AppColors.merahSelesaiSesi,
+            size: 24,
+          ),
+        ),
+        title: const Text('Selesaikan sesi?', textAlign: TextAlign.center),
         content: Text(
           state.loginDemo
               ? 'Perekaman lokasi akan berhenti. Data simulasi yang belum terkirim tetap menunggu di antrean demo.'
               : 'Perekaman lokasi akan dihentikan. Data yang belum terkirim tetap tersimpan aman di perangkat dan akan disinkronkan ke server.',
+          textAlign: TextAlign.center,
         ),
+        actionsAlignment: MainAxisAlignment.center,
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Ya, selesai'),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(c, false),
+                  style: OutlinedButton.styleFrom(
+                    elevation: 0,
+                    minimumSize: const Size(0, 46),
+                    foregroundColor: AppColors.teks,
+                    side: const BorderSide(color: AppColors.garisKuat),
+                    shape: const StadiumBorder(),
+                    textStyle: AppText.label,
+                  ),
+                  child: const Text('Batal'),
+                ),
+              ),
+              const SizedBox(width: AppSpace.s8),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(c, true),
+                  style: FilledButton.styleFrom(
+                    elevation: 0,
+                    minimumSize: const Size(0, 46),
+                    backgroundColor: AppColors.merahSelesaiSesi,
+                    foregroundColor: AppColors.teksTerbalik,
+                    shape: const StadiumBorder(),
+                    textStyle: AppText.label,
+                  ),
+                  child: const Text('Ya, selesai'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -85,35 +132,55 @@ class _LayarSesiState extends State<LayarSesi> {
     final kendalaKini = AppScope.baca(context).sesi?.kendalaAktif;
     final pilihan = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: AppColors.permukaan,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.brLembarBawah),
       builder: (c) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             AppSpace.layar,
-            AppSpace.s16,
+            AppSpace.s12,
             AppSpace.layar,
-            AppSpace.s24,
+            AppSpace.s20,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(
                 child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
+                  width: 48,
+                  height: 5,
+                  decoration: const BoxDecoration(
                     color: AppColors.garisKuat,
                     borderRadius: AppRadius.brChip,
                   ),
                 ),
               ),
               const SizedBox(height: AppSpace.s16),
-              Text('Lapor kondisi lapangan', style: AppText.subjudul),
-              const SizedBox(height: AppSpace.s4),
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(
+                      color: AppColors.aksenLembut,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.warning_amber_rounded,
+                      color: AppColors.oranyeTombolMasuk,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.s12),
+                  Expanded(
+                    child: Text('Lapor kondisi lapangan', style: AppText.subjudul),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpace.s8),
               Text(
                 'Pilih kondisi saat ini agar Admin dan Ekspeditur langsung mengetahui status armada Anda di peta.',
                 style: AppText.kecil,
@@ -175,7 +242,26 @@ class _LayarSesiState extends State<LayarSesi> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context), s = state.sesi!;
+    final supir = state.supir;
     final asli = state.kesiapanAsli;
+    final media = MediaQuery.of(context);
+    final atasAman = media.padding.top;
+    final bawahAman = media.padding.bottom;
+    final skalaTeks = media.textScaler.scale(1.0).clamp(1.0, 1.4);
+    final tinggiHero =
+        atasAman +
+        math.max(336.0, media.size.height * 0.45) +
+        (skalaTeks - 1.0) * 64;
+    final bateraiRendah = s.baterai < 15 && !s.sedangDicas;
+    final nilaiKirim = s.belumTerkirim > 0 && s.titikTerkirim == 0
+        ? '${s.belumTerkirim}'
+        : '${s.titikTerkirim}';
+    final labelKirim = s.belumTerkirim > 0
+        ? (s.titikTerkirim > 0
+              ? 'Terkirim · ${s.belumTerkirim} antre'
+              : 'Menunggu kirim')
+        : 'Terkirim';
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -183,161 +269,721 @@ class _LayarSesiState extends State<LayarSesi> {
           pesan(context, 'Gunakan Selesai sesi untuk menghentikan perekaman.');
         }
       },
-      child: Layar(
-        judul: 'Sesi aktif',
-        logo: true,
-        aksi: kDebugMode ? tombolDebug(context) : null,
-        children: [
-          HeaderSesi(snapshot: s, cuaca: state.cuacaRute),
-          const SizedBox(height: AppSpace.s16),
-          if (s.lokasiPalsu)
-            BannerPeringatan(
-              'Lokasi palsu (Fake GPS) terdeteksi! Titik lokasi ditolak dan dilaporkan ke Admin. Matikan aplikasi lokasi palsu dan Opsi Pengembang sekarang.',
-              bahaya: true,
-              aksiLabel: asli ? 'Buka Opsi Pengembang' : null,
-              onAksi: asli ? () => state.bukaPengaturanOpsiPengembang() : null,
-            )
-          else if (state.opsiPengembangAktif)
-            BannerPeringatan(
-              'Fitur Opsi Pengembang sedang aktif selama sesi kerja. Matikan Opsi Pengembang agar keaslian lokasi terjaga.',
-              bahaya: true,
-              aksiLabel: asli ? 'Buka Opsi Pengembang' : null,
-              onAksi: asli ? () => state.bukaPengaturanOpsiPengembang() : null,
-            ),
-          if (!s.gpsAktif)
-            const BannerPeringatan(
-              'GPS mati. Perekaman lokasi dijeda; durasi sesi tetap berjalan.',
-              bahaya: true,
-            ),
-          if (!s.izinLokasi)
-            const BannerPeringatan(
-              'Izin lokasi dicabut. Tidak ada titik baru; Anda tetap dapat menyelesaikan sesi.',
-              bahaya: true,
-            ),
-          if (s.baterai < 15 && !s.sedangDicas)
-            const BannerPeringatan(
-              'Baterai hampir habis. Sambungkan pengisi daya.',
-              bahaya: true,
-            ),
-          if (s.pengingat12Jam)
-            const BannerPeringatan(
-              'Sesi sudah mencapai 12 jam. Ingat untuk menyelesaikan sesi; sesi berhenti otomatis pada 16 jam.',
-            ),
-          if (s.gagalKirim)
-            BannerPeringatan(
-              asli
-                  ? 'Pengiriman tertunda. Titik tetap aman di antrean perangkat.'
-                  : 'Pengiriman simulasi gagal. Titik tetap tersimpan dalam antrean.',
-              bahaya: true,
-            ),
-          if (SnapshotSesi.labelKendala(s.kendalaAktif) case final labelKendala?)
-            BannerPeringatan(
-              'Status lapangan aktif: $labelKendala. Pusat pantau sedang menampilkan laporan ini.',
-              bahaya:
-                  s.kendalaAktif == 'issue_mechanical' ||
-                  s.kendalaAktif == 'issue_road',
-              aksiLabel: 'Selesai kendala',
-              onAksi: () => _kirimKendala(context, 'issue_resolved'),
-            ),
-          if (!s.lokasiTersedia && s.posisi != null)
-            Text(
-              'Posisi terakhir usang · ${formatLalu(s.waktu.difference(s.posisi!.waktu))}',
-              style: AppText.kecil,
-            ),
-          PetaMini(
-            snapshot: s,
-            tileGagal: state.tileGagal,
-            onPerbesar: () => buka(context, NamaRute.peta),
-          ),
-          PanelStatusPerjalanan(
-            status: s.status,
-            sedangKirim: s.sedangKirim,
-            onSinkronkan: () => state.kirimSekarang(),
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: AppColors.permukaan,
+          body: ListView(
+            padding: EdgeInsets.only(bottom: bawahAman + AppSpace.s16),
             children: [
-              Expanded(
-                child: KartuStatistik(
-                  label: asli ? 'Ritase sesi' : 'Ritase simulasi',
-                  nilai: '${s.ritase}',
-                  ikon: Icons.local_shipping_outlined,
-                ),
+              SizedBox(
+                height: tinggiHero,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Positioned.fill(
+                      child: PetaSesi(
+                        snapshot: s,
+                        tileGagal: state.tileGagal,
+                        onPerbesar: () => buka(context, NamaRute.peta),
+                        tampilkanKredit: false,
+                        paddingKontrol: EdgeInsets.only(
+                          top: atasAman + 114 * skalaTeks,
+                          bottom: 32,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: atasAman + 18,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                AppColors.permukaan.withValues(alpha: 0.72),
+                                AppColors.transparan,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: atasAman + 6,
+                      left: AppSpace.s12,
+                      right: AppSpace.s12,
+                      child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _BarAtasSesi(
+                          namaVendor: supir?.vendor.nama ?? '',
+                          fotoProfil: supir?.fotoProfil,
+                          lokasiAktif: s.lokasiTersedia,
+                          onBukaProfil: () => buka(context, NamaRute.profil),
+                        ),
+                        const SizedBox(height: AppSpace.s12),
+                        _KapsulTelemetriSesi(
+                          snapshot: s,
+                          cuaca: state.cuacaRute,
+                          kesiapanAsli: asli,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: -1,
+                    height: 26,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: const BoxDecoration(
+                          color: AppColors.permukaan,
+                          borderRadius: AppRadius.brLembarBawah,
+                          border: Border(
+                            top: BorderSide(color: AppColors.garis),
+                          ),
+                        ),
+                        child: Center(
+                          child: Container(
+                            width: 44,
+                            height: 4.5,
+                            decoration: const BoxDecoration(
+                              color: AppColors.garisKuat,
+                              borderRadius: AppRadius.brChip,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: AppSpace.s12),
-              Expanded(
-                child: KartuStatistik(
-                  label: 'Belum terkirim',
-                  nilai: '${s.belumTerkirim}',
-                  ikon: Icons.cloud_upload_outlined,
-                  warna: AppColors.info,
-                  latarIkon: AppColors.infoLembut,
-                ),
-              ),
-            ],
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: KartuStatistik(
-                  label: 'GPS / izin',
-                  nilai: s.lokasiTersedia ? 'Aktif' : 'Terhenti',
-                  ikon: Icons.gps_fixed,
-                  warna: s.lokasiTersedia ? AppColors.sukses : AppColors.bahaya,
-                  latarIkon: s.lokasiTersedia
-                      ? AppColors.suksesLembut
-                      : AppColors.bahayaLembut,
-                ),
-              ),
-              const SizedBox(width: AppSpace.s12),
-              Expanded(
-                child: KartuStatistik(
-                  label: s.sedangDicas ? 'Sedang dicas' : 'Baterai',
-                  nilai: '${s.baterai}%',
-                  ikon: Icons.battery_charging_full,
-                  warna: s.baterai < 15 && !s.sedangDicas
-                      ? AppColors.bahaya
-                      : AppColors.sukses,
-                  latarIkon: s.baterai < 15 && !s.sedangDicas
-                      ? AppColors.bahayaLembut
-                      : AppColors.suksesLembut,
-                ),
-              ),
-            ],
-          ),
-          Text(
-            s.sedangKirim
-                ? (asli ? 'Mengirim data lokasi…' : 'Mengirim data simulasi…')
-                : s.kirimTerakhir == null
-                ? 'Belum ada pengiriman berhasil.'
-                : 'Sinkronisasi terakhir ${formatLalu(s.waktu.difference(s.kirimTerakhir!))}.',
-            style: AppText.kecil,
-          ),
-          if (state.pendingLama > 0)
-            Text(
-              '${state.pendingLama} titik sesi lama juga menunggu pengiriman.',
-              style: AppText.kecil,
             ),
-          Tombol(
-            s.kendalaAktif == null
-                ? 'Lapor kendala lapangan'
-                : 'Ubah status kendala',
-            sekunder: true,
-            ikon: Icons.report_problem_outlined,
-            sibuk: state.sibuk,
-            onTap: () => _bukaSheetKendala(context),
+            ColoredBox(
+              color: AppColors.permukaan,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.s16,
+                  AppSpace.s4,
+                  AppSpace.s16,
+                  0,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (s.lokasiPalsu)
+                      BannerPeringatan(
+                        'Lokasi palsu (Fake GPS) terdeteksi! Titik lokasi ditolak dan dilaporkan ke Admin. Matikan aplikasi lokasi palsu dan Opsi Pengembang sekarang.',
+                        bahaya: true,
+                        aksiLabel: asli ? 'Buka Opsi Pengembang' : null,
+                        onAksi: asli
+                            ? () => state.bukaPengaturanOpsiPengembang()
+                            : null,
+                      )
+                    else if (state.opsiPengembangAktif)
+                      BannerPeringatan(
+                        'Fitur Opsi Pengembang sedang aktif selama sesi kerja. Matikan Opsi Pengembang agar keaslian lokasi terjaga.',
+                        bahaya: true,
+                        aksiLabel: asli ? 'Buka Opsi Pengembang' : null,
+                        onAksi: asli
+                            ? () => state.bukaPengaturanOpsiPengembang()
+                            : null,
+                      ),
+                    if (!s.gpsAktif)
+                      const BannerPeringatan(
+                        'GPS mati. Perekaman lokasi dijeda; durasi sesi tetap berjalan.',
+                        bahaya: true,
+                      ),
+                    if (!s.izinLokasi)
+                      const BannerPeringatan(
+                        'Izin lokasi dicabut. Tidak ada titik baru; Anda tetap dapat menyelesaikan sesi.',
+                        bahaya: true,
+                      ),
+                    if (bateraiRendah)
+                      const BannerPeringatan(
+                        'Baterai hampir habis. Sambungkan pengisi daya.',
+                        bahaya: true,
+                      ),
+                    if (s.pengingat12Jam)
+                      const BannerPeringatan(
+                        'Sesi sudah mencapai 12 jam. Ingat untuk menyelesaikan sesi; sesi berhenti otomatis pada 16 jam.',
+                      ),
+                    if (s.gagalKirim)
+                      BannerPeringatan(
+                        asli
+                            ? 'Pengiriman tertunda. Titik tetap aman di antrean perangkat.'
+                            : 'Pengiriman simulasi gagal. Titik tetap tersimpan dalam antrean.',
+                        bahaya: true,
+                      ),
+                    if (SnapshotSesi.labelKendala(s.kendalaAktif)
+                        case final labelKendala?)
+                      BannerPeringatan(
+                        'Status lapangan aktif: $labelKendala. Pusat pantau sedang menampilkan laporan ini.',
+                        bahaya:
+                            s.kendalaAktif == 'issue_mechanical' ||
+                            s.kendalaAktif == 'issue_road',
+                        aksiLabel: 'Selesai kendala',
+                        onAksi: () => _kirimKendala(context, 'issue_resolved'),
+                      ),
+                    if (!s.lokasiTersedia && s.posisi != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpace.s8),
+                        child: Text(
+                          'Posisi terakhir usang · ${formatLalu(s.waktu.difference(s.posisi!.waktu))}',
+                          style: AppText.kecil,
+                        ),
+                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(s.status.nama, style: AppText.subjudul),
+                              const SizedBox(height: 2),
+                              Text(
+                                s.status.keterangan,
+                                style: AppText.isi.copyWith(
+                                  fontSize: 14,
+                                  color: AppColors.teks,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.s8),
+                        const IlustrasiTruk(tinggi: 68, lebar: 106),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpace.s8),
+                    _TahapanPerjalananSesi(status: s.status),
+                    const SizedBox(height: AppSpace.s12),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _KartuMetrikSesi(
+                              ikon: Icons.local_shipping_outlined,
+                              warnaIkon: AppColors.aksenTeks,
+                              latarIkon: AppColors.aksenLembut,
+                              nilai: '${s.ritase}',
+                              label: asli ? 'Ritase Sesi' : 'Ritase Simulasi',
+                            ),
+                          ),
+                          const SizedBox(width: AppSpace.s8),
+                          Expanded(
+                            child: _KartuMetrikSesi(
+                              ikon: Icons.cloud_upload_outlined,
+                              warnaIkon: AppColors.info,
+                              latarIkon: AppColors.infoLembut,
+                              nilai: nilaiKirim,
+                              label: labelKirim,
+                              sibuk: s.sedangKirim,
+                              onTap: s.sedangKirim
+                                  ? null
+                                  : () => state.kirimSekarang(),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.s8),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _KartuMetrikSesi(
+                              ikon: Icons.gps_fixed,
+                              warnaIkon: s.lokasiTersedia
+                                  ? AppColors.sukses
+                                  : AppColors.bahaya,
+                              latarIkon: s.lokasiTersedia
+                                  ? AppColors.suksesLembut
+                                  : AppColors.bahayaLembut,
+                              nilai: 'GPS/izin',
+                              label: s.lokasiTersedia ? 'Aktif' : 'Terhenti',
+                            ),
+                          ),
+                          const SizedBox(width: AppSpace.s8),
+                          Expanded(
+                            child: _KartuMetrikSesi(
+                              ikon: s.sedangDicas
+                                  ? Icons.battery_charging_full_rounded
+                                  : Icons.battery_std_rounded,
+                              warnaIkon: bateraiRendah
+                                  ? AppColors.bahaya
+                                  : AppColors.sukses,
+                              latarIkon: bateraiRendah
+                                  ? AppColors.bahayaLembut
+                                  : AppColors.suksesLembut,
+                              nilai: '${s.baterai}%',
+                              label: s.sedangDicas ? 'Sedang Dicas' : 'Baterai',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.s12),
+                    Text(
+                      s.sedangKirim
+                          ? (asli
+                                ? 'Mengirim data lokasi…'
+                                : 'Mengirim data simulasi…')
+                          : s.kirimTerakhir == null
+                          ? 'Belum ada pengiriman berhasil.'
+                          : 'Sinkronisasi terakhir ${formatLalu(s.waktu.difference(s.kirimTerakhir!))}.',
+                      textAlign: TextAlign.center,
+                      style: AppText.kecil.copyWith(color: AppColors.teks),
+                    ),
+                    if (state.pendingLama > 0) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '${state.pendingLama} titik sesi lama juga menunggu pengiriman.',
+                        textAlign: TextAlign.center,
+                        style: AppText.mikro,
+                      ),
+                    ],
+                    const SizedBox(height: AppSpace.s12),
+                    OutlinedButton.icon(
+                      onPressed: state.sibuk
+                          ? null
+                          : () => _bukaSheetKendala(context),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.s16,
+                          vertical: AppSpace.s12,
+                        ),
+                        backgroundColor: AppColors.permukaan,
+                        foregroundColor: AppColors.teks,
+                        side: const BorderSide(color: AppColors.garisKuat),
+                        shape: const StadiumBorder(),
+                        textStyle: AppText.tombol,
+                      ),
+                      icon: const Icon(Icons.warning_amber_rounded, size: 20),
+                      label: Text(
+                        s.kendalaAktif == null
+                            ? 'Lapor kendala lapangan'
+                            : 'Ubah status kendala',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.s8),
+                    FilledButton(
+                      onPressed: state.sibuk ? null : () => _selesai(context),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 50),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.s16,
+                          vertical: AppSpace.s12,
+                        ),
+                        backgroundColor: AppColors.merahSelesaiSesi,
+                        foregroundColor: AppColors.teksTerbalik,
+                        disabledBackgroundColor: AppColors.nonaktif,
+                        disabledForegroundColor: AppColors.teksNonaktif,
+                        shape: const StadiumBorder(),
+                        textStyle: AppText.tombol,
+                      ),
+                      child: const Text(
+                        'Selesai sesi',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  }
+}
+
+class _BarAtasSesi extends StatelessWidget {
+  const _BarAtasSesi({
+    required this.namaVendor,
+    required this.fotoProfil,
+    required this.lokasiAktif,
+    required this.onBukaProfil,
+  });
+
+  final String namaVendor;
+  final Uint8List? fotoProfil;
+  final bool lokasiAktif;
+  final VoidCallback onBukaProfil;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: ClipRRect(
+          borderRadius: AppRadius.brChip,
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: AppColors.sesiKapsulAtas,
+                borderRadius: AppRadius.brChip,
+                border: Border.all(color: AppColors.sesiGarisKapsul),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: lokasiAktif
+                          ? AppColors.suksesTerang
+                          : AppColors.aksen,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.s8),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Sesi Aktif',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.kecilTebal.copyWith(
+                            color: AppColors.teksTerbalik,
+                            height: 1.15,
+                          ),
+                        ),
+                        if (namaVendor.isNotEmpty)
+                          Text(
+                            namaVendor,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.mikro.copyWith(
+                              color: AppColors.teksTerbalikSekunder,
+                              fontSize: 11,
+                              height: 1.15,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-          Tombol(
-            'Selesai sesi',
-            bahaya: true,
-            sibuk: state.sibuk,
-            onTap: () => _selesai(context),
+        ),
+      ),
+      const SizedBox(width: AppSpace.s8),
+      ClipRRect(
+        borderRadius: AppRadius.brChip,
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.sesiKacaTerang,
+              borderRadius: AppRadius.brChip,
+              border: Border.all(color: AppColors.sesiGarisKacaTerang),
+            ),
+            child: const LogoPerusahaan(ringkas: true),
           ),
-        ],
+        ),
+      ),
+      const SizedBox(width: 6),
+      Tooltip(
+        message: 'Profil',
+        child: InkResponse(
+          radius: 22,
+          onTap: onBukaProfil,
+          child: AvatarSopir(
+            foto: fotoProfil,
+            radius: 19,
+            tebalBingkai: 2,
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class _KapsulTelemetriSesi extends StatelessWidget {
+  const _KapsulTelemetriSesi({
+    required this.snapshot,
+    required this.cuaca,
+    required this.kesiapanAsli,
+  });
+
+  final SnapshotSesi snapshot;
+  final InfoCuacaRute? cuaca;
+  final bool kesiapanAsli;
+
+  @override
+  Widget build(BuildContext context) {
+    final titikCuaca = cuaca?.lokasiAnda;
+    final statusGps = snapshot.lokasiTersedia
+        ? (kesiapanAsli ? 'Merekam GPS' : 'Simulasi GPS')
+        : 'Lokasi dijeda';
+    final subteks = titikCuaca == null
+        ? statusGps
+        : '$statusGps • ${titikCuaca.suhuC}°C ${HeaderSesi._namaDaerahSingkat(titikCuaca.nama)}';
+    final infoLengkap = titikCuaca == null
+        ? null
+        : '${titikCuaca.nama} · ${titikCuaca.suhuC}°C ${titikCuaca.kondisi}';
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.all(Radius.circular(24)),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Material(
+          color: AppColors.sesiKapsulTelemetri,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(24)),
+            side: BorderSide(color: AppColors.sesiGarisKapsul),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: infoLengkap == null
+                ? null
+                : () => pesan(context, infoLengkap),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.s20,
+                vertical: 9,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${snapshot.nomorTruk} • ${formatDurasi(snapshot.durasi)}',
+                      style: AppText.subjudul.copyWith(
+                        color: AppColors.teksTerbalik,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        height: 1.15,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subteks,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: AppText.mikro.copyWith(
+                      color: AppColors.teksTerbalikSekunder,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
+}
+
+class _TahapanPerjalananSesi extends StatelessWidget {
+  const _TahapanPerjalananSesi({required this.status});
+  final StatusPerjalanan status;
+
+  static IconData _ikon(StatusPerjalanan tahap) => switch (tahap) {
+    StatusPerjalanan.kosong => Icons.local_shipping_outlined,
+    StatusPerjalanan.diLoading => Icons.handyman_outlined,
+    StatusPerjalanan.bermuatan => Icons.local_shipping_rounded,
+    StatusPerjalanan.diDumping => Icons.download_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    const tahapan = StatusPerjalanan.values;
+    final indeksAktif = status.index;
+
+    return Stack(
+      children: [
+        Positioned(
+          top: 18,
+          left: 0,
+          right: 0,
+          child: FractionallySizedBox(
+            widthFactor: 0.75,
+            child: SizedBox(
+              height: 2,
+              child: Row(
+                children: [
+                  for (var i = 0; i < tahapan.length - 1; i++)
+                    Expanded(
+                      child: ColoredBox(
+                        color: i < indeksAktif
+                            ? AppColors.oranyeTombolMasuk
+                            : AppColors.garisKuat,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final tahap in tahapan)
+              Expanded(
+                child: Semantics(
+                  selected: tahap == status,
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: tahap == status
+                              ? AppColors.oranyeTombolMasuk
+                              : tahap.index < indeksAktif
+                              ? AppColors.aksenLembut
+                              : AppColors.sesiTahapNonaktif,
+                          border: Border.all(
+                            color: AppColors.permukaan,
+                            width: 2,
+                          ),
+                        ),
+                        child: Icon(
+                          _ikon(tahap),
+                          size: 19,
+                          color: tahap == status
+                              ? AppColors.teksTerbalik
+                              : tahap.index < indeksAktif
+                              ? AppColors.oranyeTombolMasuk
+                              : AppColors.teksSekunder,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Text(
+                          tahap.tahap,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: AppText.mikro.copyWith(
+                            fontSize: 12.5,
+                            fontWeight: tahap == status
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: tahap == status
+                                ? AppColors.aksenTeks
+                                : AppColors.teks,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _KartuMetrikSesi extends StatelessWidget {
+  const _KartuMetrikSesi({
+    required this.ikon,
+    required this.warnaIkon,
+    required this.latarIkon,
+    required this.nilai,
+    required this.label,
+    this.sibuk = false,
+    this.onTap,
+  });
+
+  final IconData ikon;
+  final Color warnaIkon;
+  final Color latarIkon;
+  final String nilai;
+  final String label;
+  final bool sibuk;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.permukaan,
+    shape: const RoundedRectangleBorder(
+      borderRadius: AppRadius.brKartu,
+      side: BorderSide(color: AppColors.garisKuat, width: 0.9),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: latarIkon,
+                borderRadius: AppRadius.brTombolKecil,
+              ),
+              alignment: Alignment.center,
+              child: sibuk
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: warnaIkon,
+                      ),
+                    )
+                  : Icon(ikon, size: 19, color: warnaIkon),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      nilai,
+                      style: AppText.nomorTruk.copyWith(height: 1.1),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.mikro.copyWith(
+                      color: AppColors.teks,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class HeaderSesi extends StatelessWidget {
@@ -661,12 +1307,12 @@ class _OpsiKendalaTile extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: AppSpace.s8),
     child: Material(
-      color: aktif ? AppColors.aksenLembut : AppColors.permukaan,
+      color: aktif ? AppColors.p2hKartuAktif : AppColors.permukaan,
       shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.brKartu,
+        borderRadius: AppRadius.brKartuBesar,
         side: BorderSide(
-          color: aktif ? AppColors.aksen : AppColors.garis,
-          width: aktif ? 1.5 : 1,
+          color: aktif ? AppColors.oranyeTombolMasuk : AppColors.garis,
+          width: aktif ? 1.4 : 1,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -691,7 +1337,7 @@ class _OpsiKendalaTile extends StatelessWidget {
               if (aktif)
                 const Icon(
                   Icons.check_circle,
-                  color: AppColors.aksenTeks,
+                  color: AppColors.oranyeTombolMasuk,
                   size: AppUkuran.ikon,
                 )
               else

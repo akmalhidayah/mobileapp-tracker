@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:aplikasi_supir/data/services/akun_sopir_api.dart';
 import 'package:aplikasi_supir/data/services/fake_tracking_service.dart';
+import 'package:aplikasi_supir/features/beranda/layar_beranda.dart';
 import 'package:aplikasi_supir/main.dart';
 import 'package:aplikasi_supir/state/app_state.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -16,7 +17,8 @@ void main() {
     addTearDown(state.dispose);
     await tester.pumpWidget(AplikasiSupir(state: state));
     expect(find.text('Mulai'), findsOneWidget);
-    expect(find.text('Tracker Clinker\nTonasa'), findsOneWidget);
+    expect(find.text('Tracker Go'), findsOneWidget);
+    expect(find.text('Tonasa'), findsOneWidget);
     expect(find.text('Versi $versiAplikasiSaatIni'), findsOneWidget);
   });
 
@@ -33,7 +35,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Halo, Sopir!'), findsOneWidget);
-      expect(find.text('OR'), findsOneWidget);
+      expect(find.text('ATAU'), findsOneWidget);
       expect(find.text('Masuk dengan Google'), findsOneWidget);
       expect(find.byTooltip('Tampilkan PIN'), findsOneWidget);
 
@@ -56,7 +58,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Halo, Sopir!'), findsOneWidget);
-      expect(find.text('OR'), findsOneWidget);
+      expect(find.text('ATAU'), findsOneWidget);
       expect(find.text('Masuk dengan Google'), findsOneWidget);
       expect(find.byTooltip('Tampilkan PIN'), findsOneWidget);
 
@@ -124,14 +126,21 @@ void main() {
     final profil = find.byTooltip('Profil');
     expect(
       tester.getCenter(profil).dx,
-      greaterThan(tester.getCenter(find.byType(AppBar)).dx),
+      lessThan(tester.getCenter(find.byType(LayarBeranda)).dx),
     );
     await tester.tap(profil);
     await tester.pumpAndSettle();
     expect(find.byTooltip('Edit foto profil'), findsOneWidget);
-    expect(find.byType(TextFormField), findsNWidgets(3));
+    expect(find.byType(TextFormField), findsNothing);
+
+    await tester.tap(find.text('Penugasan'));
+    await tester.pumpAndSettle();
     expect(find.text('Ekspeditur Uji'), findsOneWidget);
     expect(find.text('UJI-51'), findsOneWidget);
+
+    await tester.tap(find.text('Data pribadi'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextFormField), findsNWidgets(3));
 
     await tester.enterText(find.byType(TextFormField).first, 'Nama Baru');
     final simpan = find.text('Simpan profil');
