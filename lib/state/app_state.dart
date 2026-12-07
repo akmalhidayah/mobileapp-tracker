@@ -19,6 +19,7 @@ import '../data/services/layanan_perangkat.dart';
 import '../data/services/login_google.dart';
 import '../data/services/native_tracking_service.dart';
 import '../data/services/tracking_service.dart';
+import '../data/services/web_pelacakan.dart';
 
 typedef RekapHarianSopir = ({
   int jumlahSesi,
@@ -72,7 +73,14 @@ class AppState extends ChangeNotifier {
   bool get loginTersedia => _api != null || loginDemo;
   bool get tampilkanMasukGoogle => loginTersedia;
   bool get loginGoogleTersedia =>
-      _api != null && !loginDemo && LoginGoogle.platformDidukung;
+      _api != null && !loginDemo && (LoginGoogle.platformDidukung || kIsWeb);
+  bool get modeWebPwa => kIsWeb && InfoPlatformWeb.aktif;
+  bool get pwaSudahDiHomeScreen => InfoPlatformWeb.pwaTerpasang;
+  bool get webPerangkatIos => InfoPlatformWeb.perangkatIos;
+  bool get penahanLayarWebAktif => switch (_layanan) {
+    final WebTrackingService web => web.penahanLayarAktif,
+    _ => false,
+  };
   bool get profilDapatDiedit => _api != null && sudahMasuk && !sesiAktif;
   bool get pelacakanTersedia => _layanan.pelacakanTersedia;
   bool get kesiapanAsli => _perangkat?.pemeriksaanAsli ?? false;
@@ -128,7 +136,20 @@ class AppState extends ChangeNotifier {
         }
       }
     }
-    final profil = await _api?.pulihkan();
+    final api = _api;
+    if (kIsWeb && api != null) {
+      final tiketAtauGalat = InfoPlatformWeb.ambilTiketGoogleDariUrl();
+      if (tiketAtauGalat != null) {
+        if (tiketAtauGalat.startsWith('GALAT:')) {
+          throw KesalahanAkun(tiketAtauGalat.substring(6));
+        }
+        final profilTiket = await api.tukarTiketGoogleWeb(tiketAtauGalat);
+        _terapkanProfil(profilTiket);
+        await _pulihkanSesiNative();
+        return;
+      }
+    }
+    final profil = await api?.pulihkan();
     if (profil != null) {
       _terapkanProfil(profil);
       await _pulihkanSesiNative();
@@ -294,13 +315,22 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _pulihkanSesiNative() async {
+    final idPengemudi = _supir?.id;
     if (_layanan case final NativeTrackingService native) {
-      final idPengemudi = _supir?.id;
       await native.aturKonteksAkun(pengemudiId: idPengemudi);
       _sesi = native.terkini;
       if (idPengemudi != null) {
         if (_sesi case final aktif?) _ikatSesiKeSupirAktif(aktif);
         for (final item in native.riwayat) {
+          _ikatSesiKeSupirAktif(item);
+        }
+      }
+    } else if (_layanan case final WebTrackingService web) {
+      await web.aturKonteksAkun(pengemudiId: idPengemudi);
+      _sesi = web.terkini;
+      if (idPengemudi != null) {
+        if (_sesi case final aktif?) _ikatSesiKeSupirAktif(aktif);
+        for (final item in web.riwayat) {
           _ikatSesiKeSupirAktif(item);
         }
       }
@@ -310,10 +340,12 @@ class AppState extends ChangeNotifier {
   void _ikatSesiKeSupirAktif(SnapshotSesi s) {
     final supirAktif = _supir;
     final kunciAkun = _kunciAkunAktif;
+    final butuhIdServer =
+        _layanan is NativeTrackingService || _layanan is WebTrackingService;
     if (supirAktif == null ||
         kunciAkun == null ||
         s.sessionId.isEmpty ||
-        (_layanan is NativeTrackingService && supirAktif.id == null)) {
+        (butuhIdServer && supirAktif.id == null)) {
       return;
     }
     final kunciSesi = _kunciSesiAkun(kunciAkun, s.sessionId);
@@ -374,7 +406,9 @@ class AppState extends ChangeNotifier {
     _terapkanProfil(profil);
     if (_perangkat != null) await segarkanKesiapanPerangkat();
     await _pulihkanSesiNative();
-    if (_layanan is! NativeTrackingService) _sesi = null;
+    if (_layanan is! NativeTrackingService && _layanan is! WebTrackingService) {
+      _sesi = null;
+    }
     unawaited(periksaPembaruanAplikasi());
   }
 
@@ -388,8 +422,12 @@ class AppState extends ChangeNotifier {
       _beriTahu();
       return false;
     }
+    if (kIsWeb && InfoPlatformWeb.aktif) {
+      InfoPlatformWeb.mulaiOAuthGoogleSopir(api.alamat);
+      return false;
+    }
     if (!LoginGoogle.platformDidukung) {
-      pesanAkun = 'Login Google aplikasi sopir tersedia di perangkat Android. Gunakan nomor HP dan PIN pada pratinjau ini.';
+      pesanAkun = 'Login Google aplikasi sopir tersedia di Android dan versi Web PWA. Gunakan nomor HP dan PIN pada perangkat ini.';
       _beriTahu();
       return false;
     }
@@ -408,11 +446,16 @@ class AppState extends ChangeNotifier {
   Future<bool> hubungkanGoogle(String pin) async {
     final api = _api;
     if (api == null ||
-        !loginGoogleTersedia ||
+        !LoginGoogle.platformDidukung ||
         !profilDapatDiedit ||
         sibuk ||
         _akunSibuk ||
         !pinValid(pin)) {
+      if (kIsWeb) {
+        pesanAkun =
+            'Pastikan alamat email Google Anda sudah tercatat di Data Pribadi agar dapat langsung dipakai masuk lewat Google.';
+        _beriTahu();
+      }
       return false;
     }
     final berhasil = await _ubahAkun(() async {
@@ -441,6 +484,8 @@ class AppState extends ChangeNotifier {
       await _api?.keluar();
       if (_layanan case final NativeTrackingService native) {
         await native.bersihkanKonteksAkun(hapusToken: true);
+      } else if (_layanan case final WebTrackingService web) {
+        await web.bersihkanKonteksAkun(hapusToken: true);
       }
       _hapusAkun();
     });
@@ -515,6 +560,8 @@ class AppState extends ChangeNotifier {
   void _hapusAkun() {
     if (_layanan case final NativeTrackingService native) {
       unawaited(native.bersihkanKonteksAkun(hapusToken: false));
+    } else if (_layanan case final WebTrackingService web) {
+      unawaited(web.bersihkanKonteksAkun(hapusToken: false));
     }
     _supir = null;
     _setuju = false;
@@ -570,15 +617,21 @@ class AppState extends ChangeNotifier {
     ];
   }
 
-  AreaKerja get areaMuat => _layanan is NativeTrackingService
-      ? _layanan.areaMuatAktif
-      : DummyData.areaMuat;
-  AreaKerja get areaBongkar => _layanan is NativeTrackingService
-      ? _layanan.areaBongkarAktif
-      : DummyData.areaBongkar;
-  List<AreaKerja> get areaOperasi => _layanan is NativeTrackingService
-      ? _layanan.areaOperasiAktif
-      : [DummyData.areaMuat, DummyData.areaBongkar];
+  AreaKerja get areaMuat => switch (_layanan) {
+    final NativeTrackingService native => native.areaMuatAktif,
+    final WebTrackingService web => web.areaMuatAktif,
+    _ => DummyData.areaMuat,
+  };
+  AreaKerja get areaBongkar => switch (_layanan) {
+    final NativeTrackingService native => native.areaBongkarAktif,
+    final WebTrackingService web => web.areaBongkarAktif,
+    _ => DummyData.areaBongkar,
+  };
+  List<AreaKerja> get areaOperasi => switch (_layanan) {
+    final NativeTrackingService native => native.areaOperasiAktif,
+    final WebTrackingService web => web.areaOperasiAktif,
+    _ => [DummyData.areaMuat, DummyData.areaBongkar],
+  };
 
   Rute get ruteHauling => DummyData.ruteHauling;
   Truk? get truk => _truk;
@@ -660,6 +713,8 @@ class AppState extends ChangeNotifier {
       final truk = _truk!;
       if (_layanan case final NativeTrackingService native) {
         native.siapkanP2hBerikutnya(p2hLayak);
+      } else if (_layanan case final WebTrackingService web) {
+        web.siapkanP2hBerikutnya(p2hLayak);
       } else if (_layanan case final ApiTrackingService apiTrack) {
         apiTrack.siapkanP2hBerikutnya(p2hLayak);
       }

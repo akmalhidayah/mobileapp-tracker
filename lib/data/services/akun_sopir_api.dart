@@ -39,8 +39,8 @@ typedef HasilKirimTitik = ({
 
 // Naikkan bersama versi kebijakan Django saat teks persetujuan berubah.
 const versiPersetujuanSopir = 1;
-const versiAplikasiSaatIni = '1.0.13';
-const buildAplikasiSaatIni = 15;
+const versiAplikasiSaatIni = '1.0.14';
+const buildAplikasiSaatIni = 16;
 
 typedef InfoPembaruanAplikasi = ({
   String versi,
@@ -81,6 +81,7 @@ class AkunSopirApi {
     http.Client? klien,
     Future<String> Function()? instalasi,
     this._penyimpanan,
+    this.simpanTokenWeb = false,
   }) : _klien = klien ?? http.Client(),
        _instalasi = instalasi ?? _idInstalasi;
 
@@ -88,6 +89,7 @@ class AkunSopirApi {
   final http.Client _klien;
   final Future<String> Function() _instalasi;
   final FlutterSecureStorage? _penyimpanan;
+  final bool simpanTokenWeb;
   String get _kunciToken => 'tracker_tonasa_login:${alamat.origin}';
   String? _token;
   int? _pengemudiId;
@@ -97,6 +99,17 @@ class AkunSopirApi {
   String? get googleClientId => _googleClientId;
 
   static Uri? alamatServer(String nilai) {
+    if (nilai.trim().isEmpty && kIsWeb) {
+      final dasar = Uri.base;
+      if (dasar.scheme == 'https' && dasar.host.isNotEmpty) {
+        return Uri.parse(dasar.origin);
+      }
+      if (kDebugMode &&
+          dasar.scheme == 'http' &&
+          const {'127.0.0.1', 'localhost'}.contains(dasar.host)) {
+        return Uri.parse(dasar.origin);
+      }
+    }
     if (nilai.isEmpty && kDebugMode) {
       final android =
           !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -199,19 +212,38 @@ class AkunSopirApi {
     return _profil(_json(respons));
   }
 
+  Future<ProfilSopir> tukarTiketGoogleWeb(String tiket) async {
+    final respons = await _kirim(
+      'google/pwa-exchange',
+      data: {'tiket': tiket, 'instalasi': await _instalasi()},
+    );
+    if (respons.statusCode != 200) {
+      throw KesalahanAkun(
+        _pesanDetail(respons) ?? 'Belum bisa masuk dengan Google. Coba lagi.',
+      );
+    }
+    return _simpanLogin(respons);
+  }
+
   Future<ProfilSopir> _simpanLogin(http.Response respons) async {
     final data = _json(respons);
     final profil = _profil(data);
     final token = data['token'] as String;
     await _penyimpanan?.write(key: _kunciToken, value: token);
+    if (simpanTokenWeb) {
+      await SharedPreferencesAsync().setString(_kunciToken, token);
+    }
     _token = token;
     _pengemudiId = profil.supir.id;
     return profil;
   }
 
   Future<ProfilSopir?> pulihkan() async {
-    final token = await _penyimpanan?.read(key: _kunciToken);
-    if (token == null) return null;
+    var token = await _penyimpanan?.read(key: _kunciToken);
+    if ((token == null || token.isEmpty) && simpanTokenWeb) {
+      token = await SharedPreferencesAsync().getString(_kunciToken);
+    }
+    if (token == null || token.isEmpty) return null;
     try {
       final profil = await _periksa(token);
       _token = token;
@@ -667,6 +699,9 @@ class AkunSopirApi {
 
   Future<void> _hapusToken() async {
     await _penyimpanan?.delete(key: _kunciToken);
+    if (simpanTokenWeb) {
+      await SharedPreferencesAsync().remove(_kunciToken);
+    }
     _token = null;
     _pengemudiId = null;
   }

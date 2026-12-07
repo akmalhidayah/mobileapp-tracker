@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -417,6 +418,43 @@ class _LayarSesiState extends State<LayarSesi> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (kIsWeb && state.modeWebPwa)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: AppSpace.s8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.s12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.p2hKartuAktif,
+                          borderRadius: AppRadius.brKartu,
+                          border: Border.all(color: AppColors.p2hGarisAktif),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              state.penahanLayarWebAktif
+                                  ? Icons.stay_current_portrait_rounded
+                                  : Icons.light_mode_outlined,
+                              size: 18,
+                              color: AppColors.oranyeTombolMasuk,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                state.penahanLayarWebAktif
+                                    ? 'Penahan layar aktif · Biarkan layar terbuka di holder kabin agar GPS terekam penuh.'
+                                    : 'Jaga layar tetap menyala selama perjalanan agar GPS browser tidak terjeda.',
+                                style: AppText.mikro.copyWith(
+                                  color: AppColors.oranyeSubteks,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     if (s.lokasiPalsu)
                       BannerPeringatan(
                         'Lokasi palsu (Fake GPS) terdeteksi! Titik lokasi ditolak dan dilaporkan ke Admin. Matikan aplikasi lokasi palsu dan Opsi Pengembang sekarang.',

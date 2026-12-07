@@ -361,14 +361,38 @@ class KotakCentang extends StatelessWidget {
   final String teks;
   final ValueChanged<bool> onChanged;
   @override
-  Widget build(BuildContext context) => CheckboxListTile(
-    contentPadding: EdgeInsets.zero,
-    controlAffinity: ListTileControlAffinity.leading,
-    activeColor: AppColors.aksen,
-    checkColor: AppColors.teks,
-    value: nilai,
-    onChanged: (v) => onChanged(v ?? false),
-    title: Text(teks, style: AppText.isi),
+  Widget build(BuildContext context) => Material(
+    color: nilai ? AppColors.p2hKartuAktif : AppColors.latarBeranda,
+    shape: RoundedRectangleBorder(
+      borderRadius: AppRadius.brKartu,
+      side: BorderSide(
+        color: nilai ? AppColors.p2hGarisAktif : AppColors.garis,
+      ),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: CheckboxListTile(
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.s12,
+        vertical: 2,
+      ),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.brKartu),
+      controlAffinity: ListTileControlAffinity.leading,
+      activeColor: AppColors.oranyeTombolMasuk,
+      checkColor: AppColors.teksTerbalik,
+      side: const BorderSide(color: AppColors.garisKuat, width: 1.6),
+      checkboxShape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(6)),
+      ),
+      value: nilai,
+      onChanged: (v) => onChanged(v ?? false),
+      title: Text(
+        teks,
+        style: AppText.kecilTebal.copyWith(
+          color: AppColors.teks,
+          height: 1.35,
+        ),
+      ),
+    ),
   );
 }
 

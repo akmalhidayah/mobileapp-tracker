@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
@@ -70,65 +71,127 @@ class _LayarPersetujuanState extends State<LayarPersetujuan> {
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
-        showDragHandle: true,
-        shape: const RoundedRectangleBorder(borderRadius: AppRadius.brLogin),
+        backgroundColor: AppColors.permukaan,
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadius.brLembarBawah,
+        ),
         clipBehavior: Clip.antiAlias,
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width,
+        ),
         sheetAnimationStyle: AnimationStyle(
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
-              : const Duration(milliseconds: 300),
+              : const Duration(milliseconds: 280),
           reverseDuration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
-              : const Duration(milliseconds: 220),
+              : const Duration(milliseconds: 210),
         ),
         builder: (lembar) => SafeArea(
           top: false,
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
-              AppSpace.s24,
-              AppSpace.s8,
-              AppSpace.s24,
+              AppSpace.layar,
+              AppSpace.s12,
+              AppSpace.layar,
               AppSpace.s24,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Center(
+                  child: Container(
+                    width: 48,
+                    height: 5,
+                    decoration: const BoxDecoration(
+                      color: AppColors.garisKuat,
+                      borderRadius: AppRadius.brChip,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpace.s16),
                 Row(
                   children: [
-                    IkonBidang(item.ikon),
-                    const SizedBox(width: AppSpace.s12),
-                    Expanded(
-                      child: Text(
-                        'PRIVASI · ${indeks + 1} DARI ${_informasi.length}',
-                        style: AppText.penanda,
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: const BoxDecoration(
+                        color: AppColors.aksenLembut,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        item.ikon,
+                        color: AppColors.oranyeTombolMasuk,
+                        size: 22,
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Tutup rincian',
-                      onPressed: () => Navigator.pop(lembar),
-                      icon: const Icon(Icons.close_rounded),
+                    const SizedBox(width: AppSpace.s12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'PRIVASI · ${indeks + 1} DARI ${_informasi.length}',
+                            style: AppText.penanda.copyWith(
+                              color: AppColors.aksenTeks,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Semantics(
+                            header: true,
+                            child: Text(item.judul, style: AppText.subjudul),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Tooltip(
+                      message: 'Tutup rincian',
+                      child: Material(
+                        color: AppColors.latarBeranda,
+                        shape: const CircleBorder(
+                          side: BorderSide(color: AppColors.garis),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => Navigator.pop(lembar),
+                          child: const SizedBox.square(
+                            dimension: 36,
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: AppColors.teks,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpace.s24),
-                Semantics(
-                  header: true,
-                  child: Text(item.judul, style: AppText.judul),
-                ),
                 const SizedBox(height: AppSpace.s16),
                 Text(item.rincian, style: AppText.isiBesar),
-                const SizedBox(height: AppSpace.s20),
+                const SizedBox(height: AppSpace.s16),
                 Container(
                   padding: const EdgeInsets.all(AppSpace.s16),
-                  decoration: const BoxDecoration(
-                    color: AppColors.aksenLembut,
-                    borderRadius: AppRadius.brKartu,
+                  decoration: BoxDecoration(
+                    color: AppColors.p2hKartuAktif,
+                    borderRadius: AppRadius.brKartuBesar,
+                    border: Border.all(color: AppColors.p2hGarisAktif),
                   ),
-                  child: Text(item.catatan, style: AppText.isi),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.verified_user_rounded,
+                        size: 20,
+                        color: AppColors.oranyeTombolMasuk,
+                      ),
+                      const SizedBox(width: AppSpace.s12),
+                      Expanded(child: Text(item.catatan, style: AppText.isi)),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: AppSpace.s24),
+                const SizedBox(height: AppSpace.s16),
                 Tombol('Mengerti', onTap: () => Navigator.pop(lembar)),
               ],
             ),
@@ -147,8 +210,9 @@ class _LayarPersetujuanState extends State<LayarPersetujuan> {
     if (berhasil) {
       buka(context, NamaRute.awal, ganti: true);
     } else if (state.pesanAkun case final pesan?) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(pesan)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(pesan)));
     }
   }
 
@@ -159,22 +223,25 @@ class _LayarPersetujuanState extends State<LayarPersetujuan> {
     if (berhasil || !state.sudahMasuk) {
       buka(context, state.ruteSemestinya, ganti: true);
     } else if (state.pesanAkun case final pesan?) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(pesan)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(pesan)));
     }
   }
 
-  Widget _pilihanPersetujuan() => Container(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpace.s20,
-      AppSpace.s8,
-      AppSpace.s20,
-      AppSpace.s8,
+  Widget _pilihanPersetujuan({required bool menempelBawah}) => Container(
+    padding: EdgeInsets.fromLTRB(
+      AppSpace.layar,
+      AppSpace.s12,
+      AppSpace.layar,
+      menempelBawah ? AppSpace.s8 : AppSpace.s12,
     ),
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       color: AppColors.permukaan,
-      borderRadius: AppRadius.brLogin,
-      border: Border.fromBorderSide(BorderSide(color: AppColors.garis)),
+      borderRadius: menempelBawah ? null : AppRadius.brKartuBesar,
+      border: menempelBawah
+          ? const Border(top: BorderSide(color: AppColors.garis))
+          : Border.all(color: AppColors.garis),
     ),
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -184,16 +251,30 @@ class _LayarPersetujuanState extends State<LayarPersetujuan> {
           type: MaterialType.transparency,
           child: KotakCentang(
             nilai: setuju,
-            teks: 'Saya memahami dan menyetujui penggunaan data selama sesi kerja.',
-            onChanged: (v) => setState(() => setuju = v),
+            teks:
+                'Saya memahami dan menyetujui penggunaan data selama sesi kerja.',
+            onChanged: (v) {
+              HapticFeedback.selectionClick();
+              setState(() => setuju = v);
+            },
           ),
         ),
+        const SizedBox(height: AppSpace.s4),
         Tombol(
           'Setuju dan lanjut',
+          ikon: Icons.verified_user_rounded,
+          sibuk: AppScope.of(context).akunSibuk,
           onTap: setuju && !AppScope.of(context).akunSibuk ? _setujui : null,
         ),
+        const SizedBox(height: 2),
         TextButton(
           onPressed: AppScope.of(context).akunSibuk ? null : _tolak,
+          style: TextButton.styleFrom(
+            minimumSize: const Size(double.infinity, AppUkuran.targetSentuh),
+            foregroundColor: AppColors.teksSekunder,
+            shape: const StadiumBorder(),
+            textStyle: AppText.label,
+          ),
           child: const Text('Tidak setuju'),
         ),
       ],
@@ -201,79 +282,168 @@ class _LayarPersetujuanState extends State<LayarPersetujuan> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.latar,
-    appBar: AppBar(
-      automaticallyImplyLeading: false,
-      title: const Text('Persetujuan'),
-      actions: const [
-        Padding(
-          padding: EdgeInsets.only(right: AppSpace.s12),
-          child: LogoPerusahaan(ringkas: true),
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    return Scaffold(
+      backgroundColor: AppColors.latarBeranda,
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: const Text('Persetujuan'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpace.s12),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppColors.permukaan,
+                borderRadius: AppRadius.brChip,
+                border: Border.all(color: AppColors.garis),
+              ),
+              child: const LogoPerusahaan(ringkas: true),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, batas) {
+            final pilihanTetap =
+                batas.maxHeight >= 600 &&
+                MediaQuery.textScalerOf(context).scale(15) <= 19.5;
+            return Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.layar,
+                      AppSpace.s8,
+                      AppSpace.layar,
+                      AppSpace.s16,
+                    ),
+                    children: [
+                      const BannerPembaruanAplikasi(),
+                      const _HeaderPrivasi(),
+                      const SizedBox(height: AppSpace.s16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'RINCIAN PENGGUNAAN DATA',
+                              style: AppText.penanda.copyWith(
+                                color: AppColors.aksenTeks,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.p2hKartuAktif,
+                              borderRadius: AppRadius.brChip,
+                              border: Border.all(
+                                color: AppColors.p2hGarisAktif,
+                              ),
+                            ),
+                            child: Text(
+                              '${_informasi.length} poin',
+                              style: AppText.mikro.copyWith(
+                                color: AppColors.aksenTeks,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpace.s8),
+                      for (var i = 0; i < _informasi.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _KartuPrivasi(
+                            indeks: i,
+                            onTap: () => _bacaRincian(i),
+                          ),
+                        ),
+                      if (s.loginDemo) ...[
+                        const SizedBox(height: AppSpace.s8),
+                        const IndikatorDemo(),
+                      ],
+                      if (!pilihanTetap) ...[
+                        const SizedBox(height: AppSpace.s12),
+                        _pilihanPersetujuan(menempelBawah: false),
+                      ],
+                    ],
+                  ),
+                ),
+                if (pilihanTetap) _pilihanPersetujuan(menempelBawah: true),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderPrivasi extends StatelessWidget {
+  const _HeaderPrivasi();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(AppSpace.s16),
+    decoration: BoxDecoration(
+      color: AppColors.permukaan,
+      borderRadius: AppRadius.brKartuBesar,
+      border: Border.all(color: AppColors.garis),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: const BoxDecoration(
+                color: AppColors.aksenLembut,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.verified_user_rounded,
+                color: AppColors.oranyeTombolMasuk,
+                size: 23,
+              ),
+            ),
+            const SizedBox(width: AppSpace.s12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'PERLINDUNGAN DATA KERJA',
+                    style: AppText.penanda.copyWith(
+                      color: AppColors.aksenTeks,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Privasi Anda penting',
+                      style: AppText.subjudul,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpace.s12),
+        Text(
+          'Kenali penggunaan data lokasi operasional Anda. Ketuk masing-masing kartu di bawah untuk membaca rinciannya.',
+          style: AppText.kecil.copyWith(height: 1.4),
         ),
       ],
-    ),
-    body: SafeArea(
-      child: LayoutBuilder(
-        builder: (context, batas) {
-          // Pada layar pendek/teks besar semua konten ikut digulir supaya
-          // panel pilihan tidak menghabiskan ruang untuk membaca kartu.
-          final pilihanTetap =
-              batas.maxHeight >= 600 &&
-              MediaQuery.textScalerOf(context).scale(15) <= 19.5;
-          return Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpace.s24,
-                    AppSpace.s8,
-                    AppSpace.s24,
-                    AppSpace.s16,
-                  ),
-                  children: [
-                    const _IlustrasiPrivasi(),
-                    const SizedBox(height: AppSpace.s12),
-                    const BannerPembaruanAplikasi(),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'Privasi Anda penting',
-                        textAlign: TextAlign.center,
-                        style: AppText.subjudulBesar,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.s8),
-                    Text(
-                      'Kenali penggunaan data Anda.\nKetuk kartu untuk membaca rinciannya.',
-                      textAlign: TextAlign.center,
-                      style: AppText.kecil,
-                    ),
-                    const SizedBox(height: AppSpace.s20),
-                    for (var i = 0; i < _informasi.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpace.s8),
-                        child: _KartuPrivasi(
-                          indeks: i,
-                          onTap: () => _bacaRincian(i),
-                        ),
-                      ),
-                    if (AppScope.of(context).loginDemo) ...[
-                      const SizedBox(height: AppSpace.s8),
-                      const IndikatorDemo(),
-                    ],
-                    if (!pilihanTetap) ...[
-                      const SizedBox(height: AppSpace.s16),
-                      _pilihanPersetujuan(),
-                    ],
-                  ],
-                ),
-              ),
-              if (pilihanTetap) _pilihanPersetujuan(),
-            ],
-          );
-        },
-      ),
     ),
   );
 }
@@ -292,33 +462,56 @@ class _KartuPrivasi extends StatelessWidget {
       child: Material(
         color: AppColors.permukaan,
         shape: const RoundedRectangleBorder(
-          borderRadius: AppRadius.brKartu,
+          borderRadius: AppRadius.brKartuBesar,
           side: BorderSide(color: AppColors.garis),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(AppSpace.s12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.s16,
+              vertical: 13,
+            ),
             child: Row(
               children: [
-                IkonBidang(item.ikon, ringkas: true),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: const BoxDecoration(
+                    color: AppColors.aksenLembut,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    item.ikon,
+                    color: AppColors.oranyeTombolMasuk,
+                    size: 20,
+                  ),
+                ),
                 const SizedBox(width: AppSpace.s12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(item.judul, style: AppText.label),
-                      const SizedBox(height: AppSpace.s4),
+                      const SizedBox(height: 2),
                       Text(item.ringkas, style: AppText.kecil),
                     ],
                   ),
                 ),
                 const SizedBox(width: AppSpace.s8),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  size: AppUkuran.ikonKecil,
-                  color: AppColors.teksSekunder,
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: const BoxDecoration(
+                    color: AppColors.latarBeranda,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: AppColors.teksSekunder,
+                  ),
                 ),
               ],
             ),
@@ -327,55 +520,4 @@ class _KartuPrivasi extends StatelessWidget {
       ),
     );
   }
-}
-
-class _IlustrasiPrivasi extends StatelessWidget {
-  const _IlustrasiPrivasi();
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Center(
-      child: SizedBox(
-        width: 160,
-        height: 112,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              width: AppUkuran.lingkaranSelesai,
-              height: AppUkuran.lingkaranSelesai,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppColors.aksenLembut, AppColors.permukaan],
-                ),
-              ),
-              child: const Icon(
-                Icons.verified_user_rounded,
-                size: AppUkuran.ikonRaksasa,
-                color: AppColors.aksen,
-              ),
-            ),
-            const Positioned(
-              left: 0,
-              top: AppSpace.s8,
-              child: IkonBidang(Icons.lock_outline_rounded, ringkas: true),
-            ),
-            const Positioned(
-              right: 0,
-              bottom: AppSpace.s8,
-              child: IkonBidang(
-                Icons.location_on_outlined,
-                warna: AppColors.teksTerbalik,
-                latar: AppColors.gelap,
-                ringkas: true,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }

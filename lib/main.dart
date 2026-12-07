@@ -15,6 +15,7 @@ import 'data/services/fake_tracking_service.dart';
 import 'data/services/layanan_perangkat.dart';
 import 'data/services/native_tracking_service.dart';
 import 'data/services/tracking_service.dart';
+import 'data/services/web_pelacakan.dart';
 import 'state/app_state.dart';
 
 void main() => runApp(const AplikasiSupir());
@@ -30,6 +31,7 @@ AkunSopirApi? _apiAkun() {
           defaultTargetPlatform == TargetPlatform.iOS);
   return AkunSopirApi(
     alamat: uri,
+    simpanTokenWeb: kIsWeb,
     penyimpanan: perangkatMobile
         ? const FlutterSecureStorage(
             iOptions: IOSOptions(
@@ -52,20 +54,26 @@ class AplikasiSupir extends StatefulWidget {
   }) {
     final modeDemo = demoOverride ?? _demo;
     final api = modeDemo ? null : (apiOverride ?? _apiAkun());
+    final webAsli = !modeDemo && kIsWeb && api != null;
     final mobileAsli =
         !modeDemo &&
         !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS);
-    final TrackingService layanan = switch ((modeDemo, api, mobileAsli)) {
-      (true, _, _) => FakeTrackingService(),
-      (false, final api?, true) => NativeTrackingService(api: api),
+    final TrackingService layanan = switch ((modeDemo, api, mobileAsli, webAsli)) {
+      (true, _, _, _) => FakeTrackingService(),
+      (false, final api?, true, _) => NativeTrackingService(api: api),
+      (false, final api?, false, true) => WebTrackingService(api: api),
       _ => PelacakanTidakTersediaService(),
     };
     return AppState(
       layanan: layanan,
       apiAkun: api,
-      layananPerangkat: mobileAsli ? const AndroidLayananPerangkat() : null,
+      layananPerangkat: mobileAsli
+          ? const AndroidLayananPerangkat()
+          : webAsli
+          ? WebLayananPerangkat()
+          : null,
       loginDemo: modeDemo,
     );
   }

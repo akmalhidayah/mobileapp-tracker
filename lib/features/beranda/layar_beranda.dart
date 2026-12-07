@@ -27,6 +27,7 @@ class LayarBeranda extends StatefulWidget {
 
 class _LayarBerandaState extends State<LayarBeranda> {
   bool _sudahPrecacheTruk = false;
+  bool _tutupTipsHomeScreen = false;
 
   @override
   void initState() {
@@ -232,6 +233,15 @@ class _LayarBerandaState extends State<LayarBeranda> {
                   ],
                 ),
                 const SizedBox(height: AppSpace.s16),
+                if (s.modeWebPwa &&
+                    !s.pwaSudahDiHomeScreen &&
+                    !_tutupTipsHomeScreen) ...[
+                  _KartuTipsPasangHomeScreen(
+                    ios: s.webPerangkatIos,
+                    onTutup: () => setState(() => _tutupTipsHomeScreen = true),
+                  ),
+                  const SizedBox(height: AppSpace.s12),
+                ],
                 _SeksiCuacaDanKesiapan(
                   cuaca: s.cuacaRute,
                   sedangMuat: s.sedangMuatCuaca,
@@ -1279,6 +1289,72 @@ class _KartuPoinP2h extends StatelessWidget {
           ),
         ),
       ),
+    ),
+  );
+}
+
+class _KartuTipsPasangHomeScreen extends StatelessWidget {
+  const _KartuTipsPasangHomeScreen({required this.ios, required this.onTutup});
+  final bool ios;
+  final VoidCallback onTutup;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+    decoration: BoxDecoration(
+      color: AppColors.p2hKartuAktif,
+      borderRadius: AppRadius.brKartuBesar,
+      border: Border.all(color: AppColors.p2hGarisAktif),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: const BoxDecoration(
+            color: AppColors.permukaan,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            ios ? Icons.ios_share_rounded : Icons.install_mobile_rounded,
+            size: 19,
+            color: AppColors.oranyeTombolMasuk,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Pasang Tracker Go di Layar Utama',
+                style: AppText.kecilTebal.copyWith(color: AppColors.teks),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                ios
+                    ? 'Ketuk ikon Bagikan di bawah Safari lalu pilih "Tambahkan ke Layar Utama" agar tampil layar penuh seperti aplikasi.'
+                    : 'Buka menu browser lalu pilih "Tambahkan ke Layar Utama / Instal Aplikasi" agar tampil layar penuh.',
+                style: AppText.mikro.copyWith(
+                  color: AppColors.oranyeSubteks,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Tutup tips',
+          visualDensity: VisualDensity.compact,
+          onPressed: onTutup,
+          icon: const Icon(
+            Icons.close_rounded,
+            size: 18,
+            color: AppColors.teksSekunder,
+          ),
+        ),
+      ],
     ),
   );
 }
