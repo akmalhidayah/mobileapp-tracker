@@ -13,14 +13,12 @@ class TruckLoginButton extends StatefulWidget {
     required this.state,
     required this.onPressed,
     this.idleLabel = 'Masuk',
-    this.loadingLabel = 'Memeriksa Akun...',
     this.successLabel = 'Siap Jalan!',
   });
 
   final LoginButtonState state;
   final VoidCallback? onPressed;
   final String idleLabel;
-  final String loadingLabel;
   final String successLabel;
 
   @override
@@ -31,7 +29,7 @@ class _TruckLoginButtonState extends State<TruckLoginButton>
     with TickerProviderStateMixin {
   late final AnimationController _roadController = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 680),
+    duration: const Duration(milliseconds: 640),
   );
 
   late final AnimationController _launchController = AnimationController(
@@ -81,7 +79,7 @@ class _TruckLoginButtonState extends State<TruckLoginButton>
         _launchController.stop();
         _launchController.value = 0;
         if (!kurangiGerak) {
-          _roadController.duration = const Duration(milliseconds: 680);
+          _roadController.duration = const Duration(milliseconds: 640);
           _roadController.repeat();
         }
       case LoginButtonState.success:
@@ -89,7 +87,7 @@ class _TruckLoginButtonState extends State<TruckLoginButton>
           _roadController.stop();
           _launchController.value = 1.0;
         } else {
-          _roadController.duration = const Duration(milliseconds: 260);
+          _roadController.duration = const Duration(milliseconds: 240);
           _roadController.repeat();
           _launchController.forward(from: 0);
         }
@@ -131,9 +129,6 @@ class _TruckLoginButtonState extends State<TruckLoginButton>
     final durasiFade = kurangiGerak
         ? Duration.zero
         : const Duration(milliseconds: 200);
-    final durasiCepat = kurangiGerak
-        ? Duration.zero
-        : const Duration(milliseconds: 140);
     final durasiSlide = kurangiGerak
         ? Duration.zero
         : const Duration(milliseconds: 460);
@@ -148,7 +143,7 @@ class _TruckLoginButtonState extends State<TruckLoginButton>
       enabled: dapatDitekan,
       label: switch (widget.state) {
         LoginButtonState.idle => widget.idleLabel,
-        LoginButtonState.loading => widget.loadingLabel,
+        LoginButtonState.loading => 'Sedang masuk',
         LoginButtonState.success => widget.successLabel,
       },
       child: ClipRRect(
@@ -225,61 +220,42 @@ class _TruckLoginButtonState extends State<TruckLoginButton>
                         ),
                       ),
 
-                      // State 2 & 3: Truk berjalan + teks "Memeriksa Akun..."
+                      // State 2 & 3: Dump truck tambang berjalan gagah di tengah tombol (tanpa teks pendamping)
                       IgnorePointer(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              AnimatedSlide(
-                                offset: isIdle
-                                    ? const Offset(-2.2, 0)
-                                    : Offset.zero,
-                                duration: durasiSlide,
-                                curve: Curves.easeOutBack,
-                                child: Transform.translate(
-                                  offset: Offset(dxLaunch, getarMesin - 2),
-                                  child: Transform.rotate(
-                                    angle: sudutTruk,
-                                    alignment: Alignment.bottomLeft,
+                        child: AnimatedSlide(
+                          offset: isIdle ? const Offset(-3.2, 0) : Offset.zero,
+                          duration: durasiSlide,
+                          curve: Curves.easeOutBack,
+                          child: AnimatedOpacity(
+                            opacity: isIdle ? 0.0 : 1.0,
+                            duration: durasiFade,
+                            child: Transform.translate(
+                              offset: Offset(dxLaunch, getarMesin - 2),
+                              child: Transform.rotate(
+                                angle: sudutTruk,
+                                alignment: Alignment.bottomLeft,
+                                child: Image.asset(
+                                  'assets/images/dump_truck_start.png',
+                                  height: 46,
+                                  fit: BoxFit.contain,
+                                  excludeFromSemantics: true,
+                                  errorBuilder: (_, _, _) => Transform.flip(
+                                    flipX: true,
                                     child: Image.asset(
-                                      'assets/images/truk_tonasa.png',
+                                      'assets/images/truk_tambang.png',
                                       height: 44,
                                       fit: BoxFit.contain,
                                       excludeFromSemantics: true,
-                                      errorBuilder: (_, _, _) => const Padding(
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                        ),
-                                        child: Icon(
-                                          Icons.local_shipping_rounded,
-                                          size: 32,
-                                          color: AppColors.teksTerbalik,
-                                        ),
+                                      errorBuilder: (_, _, _) => const Icon(
+                                        Icons.local_shipping_rounded,
+                                        size: 32,
+                                        color: AppColors.teksTerbalik,
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 10),
-                              Flexible(
-                                child: AnimatedOpacity(
-                                  opacity: isLoading ? 1.0 : 0.0,
-                                  duration: isSuccess ? durasiCepat : durasiFade,
-                                  child: Text(
-                                    widget.loadingLabel,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppText.isi.copyWith(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.teksTerbalik,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                       ),

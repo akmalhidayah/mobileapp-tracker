@@ -29,7 +29,7 @@ class _LayarAwalState extends State<LayarAwal> {
     'assets/images/char_sopir.png',
     'assets/images/icon_app.png',
     'assets/images/logo_sig_tonasa.png',
-    'assets/images/truk_tonasa.png',
+    'assets/images/dump_truck_start.png',
   ];
 
   bool _isLoginSheetOpen = false;
@@ -350,25 +350,25 @@ class _IkonAplikasiTonasa extends StatelessWidget {
   final double ukuran;
 
   @override
-  Widget build(BuildContext context) => Image.asset(
-    'assets/images/icon_app.png',
-    width: ukuran,
-    height: ukuran,
-    fit: BoxFit.contain,
-    gaplessPlayback: true,
-    excludeFromSemantics: true,
-    errorBuilder: (_, _, _) => Container(
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(ukuran * 0.23),
+    child: Image.asset(
+      'assets/images/icon_app.png',
       width: ukuran,
       height: ukuran,
-      decoration: BoxDecoration(
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      excludeFromSemantics: true,
+      errorBuilder: (_, _, _) => Container(
+        width: ukuran,
+        height: ukuran,
         color: AppColors.aksen,
-        borderRadius: BorderRadius.circular(ukuran * 0.24),
-      ),
-      alignment: Alignment.center,
-      child: Icon(
-        Icons.local_shipping_rounded,
-        size: ukuran * 0.48,
-        color: AppColors.permukaan,
+        alignment: Alignment.center,
+        child: Icon(
+          Icons.local_shipping_rounded,
+          size: ukuran * 0.48,
+          color: AppColors.permukaan,
+        ),
       ),
     ),
   );

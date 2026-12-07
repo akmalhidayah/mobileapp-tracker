@@ -100,16 +100,19 @@ class PemilihGayaPeta extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: Padding(
       padding: const EdgeInsets.all(3),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final item in GayaPetaDasar.values)
-            _ItemGayaPeta(
-              label: item.label,
-              aktif: gaya == item,
-              onTap: nonaktif ? null : () => onPilih(item),
-            ),
-        ],
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final item in GayaPetaDasar.values)
+              _ItemGayaPeta(
+                label: item.label,
+                aktif: gaya == item,
+                onTap: nonaktif ? null : () => onPilih(item),
+              ),
+          ],
+        ),
       ),
     ),
   );

@@ -20,6 +20,7 @@ import '../../data/models/snapshot_sesi.dart';
 import '../../data/models/status_perjalanan.dart';
 import '../../data/services/akun_sopir_api.dart';
 import '../peta/peta_sesi.dart';
+import 'sambutan_sesi_aktif.dart';
 
 class LayarSesi extends StatefulWidget {
   const LayarSesi({super.key});
@@ -29,9 +30,18 @@ class LayarSesi extends StatefulWidget {
 }
 
 class _LayarSesiState extends State<LayarSesi> {
+  bool _tampilkanRadarSambutan = false;
+  bool _tampilkanBannerSambutan = false;
+
   @override
   void initState() {
     super.initState();
+    final stateAwal = AppScope.baca(context);
+    if (stateAwal.sambutanSesiBaru) {
+      stateAwal.sambutanSesiBaru = false;
+      _tampilkanRadarSambutan = true;
+      _tampilkanBannerSambutan = true;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final state = AppScope.baca(context);
@@ -287,6 +297,7 @@ class _LayarSesiState extends State<LayarSesi> {
                         tileGagal: state.tileGagal,
                         onPerbesar: () => buka(context, NamaRute.peta),
                         tampilkanKredit: false,
+                        tampilkanRadarSambutan: _tampilkanRadarSambutan,
                         paddingKontrol: EdgeInsets.only(
                           top: atasAman + 114 * skalaTeks,
                           bottom: 32,
@@ -317,24 +328,53 @@ class _LayarSesiState extends State<LayarSesi> {
                       top: atasAman + 6,
                       left: AppSpace.s12,
                       right: AppSpace.s12,
-                      child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _BarAtasSesi(
-                          namaVendor: supir?.vendor.nama ?? '',
-                          fotoProfil: supir?.fotoProfil,
-                          lokasiAktif: s.lokasiTersedia,
-                          onBukaProfil: () => buka(context, NamaRute.profil),
+                      child: IgnorePointer(
+                        ignoring: _tampilkanBannerSambutan,
+                        child: AnimatedSlide(
+                          offset: _tampilkanBannerSambutan
+                              ? const Offset(0, -0.14)
+                              : Offset.zero,
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeOutCubic,
+                          child: AnimatedOpacity(
+                            opacity: _tampilkanBannerSambutan ? 0.0 : 1.0,
+                            duration: const Duration(milliseconds: 260),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _BarAtasSesi(
+                                  namaVendor: supir?.vendor.nama ?? '',
+                                  fotoProfil: supir?.fotoProfil,
+                                  lokasiAktif: s.lokasiTersedia,
+                                  onBukaProfil: () =>
+                                      buka(context, NamaRute.profil),
+                                ),
+                                const SizedBox(height: AppSpace.s12),
+                                _KapsulTelemetriSesi(
+                                  snapshot: s,
+                                  cuaca: state.cuacaRute,
+                                  kesiapanAsli: asli,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        const SizedBox(height: AppSpace.s12),
-                        _KapsulTelemetriSesi(
-                          snapshot: s,
-                          cuaca: state.cuacaRute,
-                          kesiapanAsli: asli,
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                    if (_tampilkanRadarSambutan)
+                      Positioned(
+                        top: atasAman + 8,
+                        left: AppSpace.s12,
+                        right: AppSpace.s12,
+                        child: KartuSambutanSesiAktif(
+                          nomorTruk: s.nomorTruk,
+                          onSelesai: () {
+                            if (mounted) {
+                              setState(() => _tampilkanBannerSambutan = false);
+                            }
+                          },
+                        ),
+                      ),
                   Positioned(
                     left: 0,
                     right: 0,

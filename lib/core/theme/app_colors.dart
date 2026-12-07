@@ -34,6 +34,11 @@ abstract final class AppColors {
   static const Color abuGarisInputLogin = Color(0xFFD0D0D0);
   static const Color cokelatTautanAdmin = Color(0xFFB85A19);
   static const Color abuVersiLogin = Color(0xFF8E8E93);
+  static const Color hijauAktifRadar = Color(0xFF22C55E);
+  static const Color kremLencanaSesi = Color(0xFFFFF3E6);
+  static const Color garisWelcomeSesi = Color(0xFFF0E6DC);
+  static const Color hitamJudulWelcome = Color(0xFF1A1A1A);
+  static const Color abuSubWelcome = Color(0xFF555555);
   static const Color latarBeranda = Color(0xFFF9F5F0);
   static const Color pendarBerandaInti = Color(0xFFFBE9D7);
   static const Color pendarBerandaTepi = Color(0xFFFCF2E8);

@@ -126,7 +126,7 @@ class _AplikasiSupirState extends State<AplikasiSupir>
         final siap = _pemulihan == null || hasil.data == true;
         return MaterialApp(
           key: ValueKey(siap),
-          title: 'Tracker Truk – Supir',
+          title: 'Tracker Go',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.terang,
           builder: (context, child) => BingkaiHp(child: child!),

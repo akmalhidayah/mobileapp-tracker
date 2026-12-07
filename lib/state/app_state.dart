@@ -773,6 +773,8 @@ class AppState extends ChangeNotifier {
   }
 
   bool sedangAnimasiMasuk = false;
+  bool sedangAnimasiMulaiSesi = false;
+  bool sambutanSesiBaru = false;
 
   String lindungiRute(String nama) {
     if (kDebugMode && (nama == NamaRute.debug || nama == NamaRute.galeri)) {
@@ -780,6 +782,9 @@ class AppState extends ChangeNotifier {
     }
     if (sedangAnimasiMasuk &&
         (nama == NamaRute.awal || nama == NamaRute.masuk)) {
+      return nama;
+    }
+    if (sedangAnimasiMulaiSesi && nama == NamaRute.beranda) {
       return nama;
     }
     if (!sudahMasuk) {

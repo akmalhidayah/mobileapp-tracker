@@ -26,6 +26,8 @@ void main() {
       (AppColors.oranyeTombolMasuk, AppColors.permukaan),
       (AppColors.oranyeJudulMasuk, AppColors.permukaan),
       (AppColors.teksTerbalikOranye, AppColors.oranyeAwalTua),
+      (AppColors.hitamJudulWelcome, AppColors.permukaan),
+      (AppColors.abuSubWelcome, AppColors.permukaan),
     ]) {
       final l = [pasangan.$1.computeLuminance(), pasangan.$2.computeLuminance()]
         ..sort();

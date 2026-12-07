@@ -149,6 +149,8 @@ void main() {
       100,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(simpan);
+    await tester.pumpAndSettle();
     await tester.tap(simpan);
     await tester.pumpAndSettle();
     expect(find.text('Profil berhasil disimpan.'), findsOneWidget);

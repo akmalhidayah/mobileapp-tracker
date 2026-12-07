@@ -15,6 +15,7 @@ import '../../data/dummy/dummy_data.dart';
 import '../../data/models/area_kerja.dart';
 import '../../data/models/snapshot_sesi.dart';
 import '../../data/models/status_perjalanan.dart';
+import '../sesi_aktif/sambutan_sesi_aktif.dart';
 import 'kontrol_peta.dart';
 
 abstract final class KonfigurasiPeta {
@@ -66,12 +67,14 @@ class PetaSesi extends StatefulWidget {
     this.onPerbesar,
     this.paddingKontrol = EdgeInsets.zero,
     this.tampilkanKredit = true,
+    this.tampilkanRadarSambutan = false,
   });
   final SnapshotSesi snapshot;
   final bool tileGagal, penuh;
   final VoidCallback? onPerbesar;
   final EdgeInsets paddingKontrol;
   final bool tampilkanKredit;
+  final bool tampilkanRadarSambutan;
   @override
   State<PetaSesi> createState() => PetaSesiState();
 }
@@ -399,6 +402,13 @@ class PetaSesiState extends State<PetaSesi> {
                                 size: AppUkuran.ikonBesar,
                               ),
                             ),
+                          ),
+                        if (widget.tampilkanRadarSambutan)
+                          Marker(
+                            point: p?.posisi ?? rute.first,
+                            width: 220,
+                            height: 220,
+                            child: const GpsRadarPulse(ukuran: 220),
                           ),
                         if (p != null)
                           Marker(

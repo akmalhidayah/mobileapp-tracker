@@ -268,10 +268,11 @@ void main() {
     expect(kedaluwarsa.sudahMasuk, isFalse);
   });
 
-  test('platform iOS/non-Android di luar demo mempertahankan login & penugasan tetapi memblokir pelacakan simulasi', () async {
+  test('platform desktop non-mobile di luar demo mempertahankan login & penugasan tetapi memblokir pelacakan simulasi', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
     FlutterSecureStorage.setMockInitialValues({});
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
 
     var sudahSetuju = false;
     int? trukTerpilihId;

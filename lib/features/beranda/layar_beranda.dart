@@ -1,9 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
-import '../../app/nama_rute.dart';
+import '../../app/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_space.dart';
@@ -12,6 +13,7 @@ import '../../core/theme/app_ukuran.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/ikon_cuaca_ilustrasi.dart';
 import '../../core/widgets/komponen.dart';
+import '../../core/widgets/start_session_button.dart';
 import '../../core/widgets/visual_identitas.dart';
 import '../../data/services/akun_sopir_api.dart';
 import '../../state/app_state.dart';
@@ -24,6 +26,8 @@ class LayarBeranda extends StatefulWidget {
 }
 
 class _LayarBerandaState extends State<LayarBeranda> {
+  bool _sudahPrecacheTruk = false;
+
   @override
   void initState() {
     super.initState();
@@ -34,6 +38,21 @@ class _LayarBerandaState extends State<LayarBeranda> {
     });
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_sudahPrecacheTruk) {
+      _sudahPrecacheTruk = true;
+      unawaited(
+        precacheImage(
+          const AssetImage('assets/images/dump_truck_start.png'),
+          context,
+          onError: (_, _) {},
+        ),
+      );
+    }
+  }
+
   static String _sapaanWaktu() {
     final jamWita = DateTime.now().toUtc().add(const Duration(hours: 8)).hour;
     if (jamWita >= 4 && jamWita < 11) return 'Selamat Pagi,';
@@ -42,11 +61,34 @@ class _LayarBerandaState extends State<LayarBeranda> {
     return 'Selamat Malam,';
   }
 
+  void _pindahHalusKeSesi(BuildContext context, {required bool kurangiGerak}) {
+    const pengaturan = RouteSettings(name: NamaRute.sesi);
+    Navigator.of(context).pushAndRemoveUntil(
+      PageRouteBuilder<void>(
+        settings: pengaturan,
+        transitionDuration: kurangiGerak
+            ? Duration.zero
+            : const Duration(milliseconds: 320),
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (ctx, _, _) => bangunLayarRute(ctx, pengaturan),
+        transitionsBuilder: (_, animasi, _, child) => FadeTransition(
+          opacity: CurvedAnimation(
+            parent: animasi,
+            curve: Curves.easeOutCubic,
+          ),
+          child: child,
+        ),
+      ),
+      (_) => false,
+    );
+  }
+
   Future<void> _tekanMulai(BuildContext context) async {
     final s = AppScope.baca(context);
-    var p2hLayak = false;
+    final kurangiGerak = MediaQuery.disableAnimationsOf(context);
+
     if (!s.loginDemo) {
-      final lanjut = await showModalBottomSheet<bool>(
+      final hasil = await showModalBottomSheet<String>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
@@ -56,13 +98,29 @@ class _LayarBerandaState extends State<LayarBeranda> {
         ),
         builder: (_) => _SheetCeklisP2h(nomorTruk: s.truk?.nomor ?? ''),
       );
-      if (lanjut != true || !context.mounted) return;
-      p2hLayak = true;
+      if (!context.mounted) {
+        s.sedangAnimasiMulaiSesi = false;
+        return;
+      }
+      if (hasil == 'berangkat') {
+        s.sambutanSesiBaru = !kurangiGerak;
+        s.sedangAnimasiMulaiSesi = false;
+        _pindahHalusKeSesi(context, kurangiGerak: kurangiGerak);
+      } else {
+        s.sedangAnimasiMulaiSesi = false;
+        if (hasil == 'rute_lain' &&
+            (!s.sudahMasuk || !s.sudahSetuju || s.truk == null)) {
+          buka(context, s.ruteSemestinya, ganti: true);
+        }
+      }
+      return;
     }
-    final ok = await s.mulaiSesi(p2hLayak: p2hLayak);
+
+    final ok = await s.mulaiSesi(p2hLayak: false);
     if (!context.mounted) return;
     if (ok) {
-      buka(context, NamaRute.sesi, ganti: true);
+      s.sambutanSesiBaru = !kurangiGerak;
+      _pindahHalusKeSesi(context, kurangiGerak: kurangiGerak);
     } else if (!s.sudahMasuk || !s.sudahSetuju || s.truk == null) {
       buka(context, s.ruteSemestinya, ganti: true);
     } else {
@@ -944,130 +1002,209 @@ class _SheetCeklisP2hState extends State<_SheetCeklisP2h> {
   ];
 
   final List<bool> _centang = [true, true, true, true];
+  StartSessionState _statusTombol = StartSessionState.idle;
+  String? _pesanGagal;
+  bool _sudahPrecache = false;
 
   bool get _semuaAman => _centang.every((v) => v);
+  bool get _terkunci => _statusTombol != StartSessionState.idle;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.layar,
-        AppSpace.s12,
-        AppSpace.layar,
-        AppSpace.s16,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Container(
-              width: 48,
-              height: 5,
-              decoration: const BoxDecoration(
-                color: AppColors.garisKuat,
-                borderRadius: AppRadius.brChip,
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_sudahPrecache) {
+      _sudahPrecache = true;
+      unawaited(
+        precacheImage(
+          const AssetImage('assets/images/dump_truck_start.png'),
+          context,
+          onError: (_, _) {},
+        ),
+      );
+    }
+  }
+
+  void _ubahCentang(int indeks) {
+    if (_terkunci) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _centang[indeks] = !_centang[indeks];
+      _pesanGagal = null;
+    });
+  }
+
+  Future<void> _mulaiDariSheet() async {
+    if (_terkunci || !_semuaAman) return;
+    final s = AppScope.baca(context);
+    final kurangiGerak = MediaQuery.disableAnimationsOf(context);
+
+    setState(() {
+      _pesanGagal = null;
+      _statusTombol = StartSessionState.lockingGps;
+    });
+    s.sedangAnimasiMulaiSesi = true;
+
+    final waktuMulai = DateTime.now();
+    final ok = await s.mulaiSesi(p2hLayak: true);
+    if (!mounted) {
+      s.sedangAnimasiMulaiSesi = false;
+      return;
+    }
+
+    if (!kurangiGerak) {
+      final selisih = DateTime.now().difference(waktuMulai);
+      const minLocking = Duration(milliseconds: 950);
+      if (selisih < minLocking) {
+        await Future<void>.delayed(minLocking - selisih);
+        if (!mounted) {
+          s.sedangAnimasiMulaiSesi = false;
+          return;
+        }
+      }
+    }
+
+    if (!ok) {
+      s.sedangAnimasiMulaiSesi = false;
+      if (!s.sudahMasuk || !s.sudahSetuju || s.truk == null) {
+        Navigator.pop(context, 'rute_lain');
+        return;
+      }
+      setState(() {
+        _statusTombol = StartSessionState.idle;
+        _pesanGagal =
+            s.pesanAkun ??
+            'Sesi belum dapat dimulai. Pastikan izin lokasi & GPS aktif.';
+      });
+      return;
+    }
+
+    setState(() => _statusTombol = StartSessionState.departing);
+    if (!kurangiGerak) {
+      await Future<void>.delayed(const Duration(milliseconds: 620));
+      if (!mounted) return;
+    }
+    Navigator.pop(context, 'berangkat');
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_terkunci,
+    child: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.layar,
+          AppSpace.s12,
+          AppSpace.layar,
+          AppSpace.s16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 48,
+                height: 5,
+                decoration: const BoxDecoration(
+                  color: AppColors.garisKuat,
+                  borderRadius: AppRadius.brChip,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: AppSpace.s16),
-          Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: const BoxDecoration(
-                  color: AppColors.aksenLembut,
-                  shape: BoxShape.circle,
+            const SizedBox(height: AppSpace.s16),
+            Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: const BoxDecoration(
+                    color: AppColors.aksenLembut,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.verified_user_rounded,
+                    color: AppColors.oranyeTombolMasuk,
+                    size: 24,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.verified_user_rounded,
-                  color: AppColors.oranyeTombolMasuk,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: AppSpace.s12),
-              Expanded(
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AppSpace.s8,
-                  runSpacing: 4,
-                  children: [
-                    Text('Cek Kesiapan Unit', style: AppText.subjudul),
-                    if (widget.nomorTruk.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpace.s12,
-                          vertical: 5,
-                        ),
-                        decoration: const BoxDecoration(
-                          color: AppColors.gelap,
-                          borderRadius: AppRadius.brChip,
-                        ),
-                        child: Text(
-                          widget.nomorTruk,
-                          style: AppText.kecilTebal.copyWith(
-                            color: AppColors.teksTerbalik,
+                const SizedBox(width: AppSpace.s12),
+                Expanded(
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpace.s8,
+                    runSpacing: 4,
+                    children: [
+                      Text('Cek Kesiapan Unit', style: AppText.subjudul),
+                      if (widget.nomorTruk.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.s12,
+                            vertical: 5,
+                          ),
+                          decoration: const BoxDecoration(
+                            color: AppColors.gelap,
+                            borderRadius: AppRadius.brChip,
+                          ),
+                          child: Text(
+                            widget.nomorTruk,
+                            style: AppText.kecilTebal.copyWith(
+                              color: AppColors.teksTerbalik,
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.s12),
+            Text(
+              'Pastikan 4 poin keselamatan K3 berikut layak sebelum memulai perjalanan:',
+              style: AppText.isi.copyWith(
+                fontSize: 14,
+                height: 1.4,
+                color: AppColors.teksSekunder,
               ),
+            ),
+            const SizedBox(height: AppSpace.s16),
+            for (var i = 0; i < _poinP2h.length; i++) ...[
+              _KartuPoinP2h(
+                nilai: _centang[i],
+                teks: _poinP2h[i],
+                onTap: _terkunci ? null : () => _ubahCentang(i),
+              ),
+              const SizedBox(height: 10),
             ],
-          ),
-          const SizedBox(height: AppSpace.s12),
-          Text(
-            'Pastikan 4 poin keselamatan K3 berikut layak sebelum memulai perjalanan:',
-            style: AppText.isi.copyWith(
-              fontSize: 14,
-              height: 1.4,
-              color: AppColors.teksSekunder,
+            if (_pesanGagal case final teksGagal?) ...[
+              const SizedBox(height: 4),
+              BannerPeringatan(teksGagal, bahaya: true),
+            ],
+            const SizedBox(height: AppSpace.s8),
+            StartSessionButton(
+              state: _statusTombol,
+              enabled: _semuaAman,
+              onPressed: _mulaiDariSheet,
             ),
-          ),
-          const SizedBox(height: AppSpace.s16),
-          for (var i = 0; i < _poinP2h.length; i++) ...[
-            _KartuPoinP2h(
-              nilai: _centang[i],
-              teks: _poinP2h[i],
-              onTap: () => setState(() => _centang[i] = !_centang[i]),
-            ),
-            const SizedBox(height: 10),
-          ],
-          const SizedBox(height: AppSpace.s8),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              elevation: 0,
-              minimumSize: const Size(double.infinity, AppUkuran.tombol),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.s20,
-                vertical: AppSpace.s16,
+            const SizedBox(height: AppSpace.s4),
+            AnimatedOpacity(
+              opacity: _terkunci ? 0.38 : 1.0,
+              duration: const Duration(milliseconds: 180),
+              child: TextButton(
+                onPressed: _terkunci ? null : () => Navigator.pop(context),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(
+                    double.infinity,
+                    AppUkuran.targetSentuh,
+                  ),
+                  foregroundColor: AppColors.teksSekunder,
+                  disabledForegroundColor: AppColors.teksSekunder,
+                  textStyle: AppText.label,
+                ),
+                child: const Text('Batal'),
               ),
-              backgroundColor: AppColors.oranyeTombolMasuk,
-              foregroundColor: AppColors.teksTerbalik,
-              disabledBackgroundColor: AppColors.nonaktif,
-              disabledForegroundColor: AppColors.teksNonaktif,
-              shape: const StadiumBorder(),
-              textStyle: AppText.tombol,
             ),
-            onPressed: _semuaAman ? () => Navigator.pop(context, true) : null,
-            icon: const Icon(Icons.verified_user_rounded, size: 20),
-            label: const Text(
-              'Semua Aman · Mulai Jalan',
-              textAlign: TextAlign.center,
-            ),
-          ),
-          const SizedBox(height: AppSpace.s4),
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            style: TextButton.styleFrom(
-              minimumSize: const Size(double.infinity, AppUkuran.targetSentuh),
-              foregroundColor: AppColors.teksSekunder,
-              textStyle: AppText.label,
-            ),
-            child: const Text('Batal'),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
@@ -1082,7 +1219,7 @@ class _KartuPoinP2h extends StatelessWidget {
 
   final bool nilai;
   final String teks;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(

@@ -185,7 +185,17 @@ void main() {
         await t.tap(find.byTooltip('Kembali'));
         await t.pumpAndSettle();
         expect(find.byType(LayarBeranda), findsOneWidget);
-        await t.tap(find.byTooltip('Profil'));
+        final profilAkhir = find.byTooltip('Profil');
+        if (profilAkhir.evaluate().isEmpty) {
+          await t.scrollUntilVisible(
+            profilAkhir,
+            -200,
+            scrollable: find.byType(Scrollable).last,
+          );
+        }
+        await t.ensureVisible(profilAkhir);
+        await t.pumpAndSettle();
+        await t.tap(profilAkhir);
         await t.pumpAndSettle();
         await ketuk(t, 'Keluar');
         expect(find.text('Yakin ingin keluar?'), findsOneWidget);
